@@ -12,22 +12,30 @@ const BookingsPage = () => {
   const [activeTab, setActiveTab] = useState("Upcoming");
   const [userBookings, setUserBookings] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [invoiceBookingId, setInvoiceBookingId] = useState(null);
+  // Which invoice is being prepared: "<bookingId>:<part>", because a booking has
+  // one invoice for the rental and one for every extension.
+  const [downloadingInvoice, setDownloadingInvoice] = useState(null);
   const [invoiceError, setInvoiceError] = useState("");
 
-  const handleDownloadInvoice = async (booking) => {
+  const handleDownloadInvoice = async (booking, part = "BASE") => {
     const targetId = booking._id || booking.id;
-    if (!targetId || invoiceBookingId) return;
+    if (!targetId || downloadingInvoice) return;
+    const ref = booking.bookingId || booking.id || targetId;
+    const fileName = part === "BASE" ? `invoice-${ref}` : `invoice-${ref}-${part.toLowerCase()}`;
     try {
-      setInvoiceBookingId(targetId);
+      setDownloadingInvoice(`${targetId}:${part}`);
       setInvoiceError("");
-      await bookingService.downloadInvoice(targetId, `invoice-${booking.id || targetId}`);
+      await bookingService.downloadInvoice(targetId, fileName, part);
     } catch (err) {
       setInvoiceError(err?.response?.data?.message || "Could not download the invoice.");
     } finally {
-      setInvoiceBookingId(null);
+      setDownloadingInvoice(null);
     }
   };
+
+  // Extensions are billed separately, so each one has a download of its own.
+  const paidExtensions = (booking) =>
+    (booking.extensions || []).filter((ext) => (ext?.amount || 0) > 0);
 
   const fetchBookings = async () => {
     try {
@@ -296,14 +304,34 @@ const BookingsPage = () => {
                       </span>
                     )}
                     {booking.status === "COMPLETED" && (
-                      <button
-                        onClick={() => handleDownloadInvoice(booking)}
-                        disabled={invoiceBookingId === (booking._id || booking.id)}
-                        className="px-4 py-2 flex items-center gap-1.5 text-[12px] font-bold text-app-text bg-app-card border border-app-border rounded-xl hover:bg-app-hover transition-colors disabled:opacity-50"
-                      >
-                        <Download size={14} />
-                        {invoiceBookingId === (booking._id || booking.id) ? "Preparing..." : "Invoice"}
-                      </button>
+                      <>
+                        <button
+                          onClick={() => handleDownloadInvoice(booking, "BASE")}
+                          disabled={downloadingInvoice === `${booking._id || booking.id}:BASE`}
+                          className="px-4 py-2 flex items-center gap-1.5 text-[12px] font-bold text-app-text bg-app-card border border-app-border rounded-xl hover:bg-app-hover transition-colors disabled:opacity-50"
+                        >
+                          <Download size={14} />
+                          {downloadingInvoice === `${booking._id || booking.id}:BASE` ? "Preparing..." : "Invoice"}
+                        </button>
+                        {/* An extension is billed by its own invoice, never added
+                            to the one already issued for the rental. */}
+                        {paidExtensions(booking).map((ext, idx) => {
+                          const part = `EXT${idx + 1}`;
+                          const key = `${booking._id || booking.id}:${part}`;
+                          return (
+                            <button
+                              key={part}
+                              onClick={() => handleDownloadInvoice(booking, part)}
+                              disabled={downloadingInvoice === key}
+                              title={ext.label || "Rental extension"}
+                              className="px-4 py-2 flex items-center gap-1.5 text-[12px] font-bold text-app-text bg-app-card border border-app-border rounded-xl hover:bg-app-hover transition-colors disabled:opacity-50"
+                            >
+                              <Download size={14} />
+                              {downloadingInvoice === key ? "Preparing..." : `Extension ${idx + 1} invoice`}
+                            </button>
+                          );
+                        })}
+                      </>
                     )}
                   </div>
                 </div>

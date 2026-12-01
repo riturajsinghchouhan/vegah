@@ -19,7 +19,10 @@ export const streamInvoicePdf = (invoice, res) => {
   );
   doc.pipe(res);
 
-  doc.fontSize(22).text('INVOICE', { align: 'right' });
+  // An extension is billed by an invoice of its own, so it says which one it is
+  // rather than looking like a second copy of the rental's invoice.
+  const isExtension = String(invoice.part || '').startsWith('EXT');
+  doc.fontSize(22).text(isExtension ? 'EXTENSION INVOICE' : 'INVOICE', { align: 'right' });
   doc.fontSize(10).fillColor('#555')
     .text(invoice.invoiceId || '', { align: 'right' })
     .text(fmtDate(invoice.date), { align: 'right' });
@@ -35,7 +38,8 @@ export const streamInvoicePdf = (invoice, res) => {
   doc.moveDown(1);
   if (invoice.bookingId) doc.fillColor('#555').text(`Booking: ${invoice.bookingId}`);
   if (invoice.vehicleName) doc.text(`Vehicle: ${invoice.vehicleName}${invoice.plateNumber ? ` (${invoice.plateNumber})` : ''}`);
-  // Moves with the rental: an extension pushes the "to" date out.
+  // The window this document bills: the rental's own, or the stretch of time one
+  // extension bought.
   if (invoice.rentalFrom && invoice.rentalTo) {
     doc.text(
       `Rental period: ${fmtDate(invoice.rentalFrom)} to ${fmtDate(invoice.rentalTo)}`
@@ -59,8 +63,7 @@ export const streamInvoicePdf = (invoice, res) => {
   doc.moveTo(left, doc.y).lineTo(right, doc.y).strokeColor('#ddd').stroke();
   doc.moveDown(0.8);
 
-  // An extended rental bills as several lines (the original plan plus every
-  // extension); anything without a breakdown still prints as one rental row.
+  // Anything without a breakdown still prints as one rental row.
   const lineItems = Array.isArray(invoice.lineItems) && invoice.lineItems.length
     ? invoice.lineItems
     : [{ label: 'Rental charges', amount: invoice.baseAmount }];

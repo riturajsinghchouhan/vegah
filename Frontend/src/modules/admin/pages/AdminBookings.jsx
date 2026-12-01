@@ -61,7 +61,8 @@ export default function AdminBookings() {
   const depositStatus = searchParams.get('depositStatus');
   const statusParam = searchParams.get('status');
   
-  const activeTab = ['live', 'late', 'returns', 'extensions'].includes(ops) ? 'live' : ops === 'pickups' ? 'pickups' : ops === 'cancelled' ? 'cancelled' : ops === 'cod' ? 'cod' : 'all';
+  // `late` stays a sub-view of Live Rentals; `overdue` is the tab of its own.
+  const activeTab = ['live', 'late', 'returns', 'extensions'].includes(ops) ? 'live' : ops === 'pickups' ? 'pickups' : ops === 'cancelled' ? 'cancelled' : ops === 'cod' ? 'cod' : ops === 'overdue' ? 'overdue' : 'all';
 
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -330,6 +331,11 @@ export default function AdminBookings() {
   const awaitingReturnCount = bookings.filter(b => b.status === 'PENDING_RETURN').length;
   const awaitingHandoverCount = bookings.filter(b => b.status === 'CONFIRMED').length;
   const cancelledCount = bookings.filter(b => ['CANCELLED', 'CANCELLED_BY_USER', 'CANCELLED_BY_ADMIN', 'CANCELLED_BY_SYSTEM', 'REJECTED', 'RESERVATION_EXPIRED'].includes(b.status)).length;
+  // EVs that are past their deadline and still out. The late fee is projected
+  // server-side off the admin's settings; it is only charged on the return.
+  const overdueBookings = bookings.filter(b => b.status === 'OVERDUE');
+  const overdueCount = overdueBookings.length;
+  const projectedLateFeeTotal = overdueBookings.reduce((sum, b) => sum + (b.projectedLateFee || 0), 0);
   const codRequests = bookings.filter(isCodAwaitingApproval);
   const codCount = codRequests.length;
 
@@ -528,6 +534,23 @@ export default function AdminBookings() {
         </button>
 
         <button
+          onClick={() => handleTabChange('overdue')}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
+            activeTab === 'overdue'
+              ? 'bg-red-600 text-white shadow-md'
+              : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
+          }`}
+        >
+          <AlertTriangle size={16} />
+          Overdue ({overdueCount})
+          {overdueCount > 0 && activeTab !== 'overdue' && (
+            <span className="ml-1 rounded-full bg-red-500 px-2 py-0.5 text-[11px] font-black text-white animate-pulse">
+              EV not back
+            </span>
+          )}
+        </button>
+
+        <button
           onClick={() => handleTabChange('cod')}
           className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
             activeTab === 'cod'
@@ -580,6 +603,35 @@ export default function AdminBookings() {
           onEdit={setEditingBooking}
           onDataChanged={() => fetchAllBookings({ silent: true })}
         />
+      ) : activeTab === 'overdue' ? (
+        <div className="space-y-4">
+          <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900">
+            <p className="font-bold flex items-center gap-2">
+              <AlertTriangle size={16} className="text-red-700" />
+              Overdue rentals — the deadline has passed and the EV is still out
+            </p>
+            <p className="mt-1 text-xs text-red-800">
+              {overdueCount === 0
+                ? 'Nothing is overdue right now.'
+                : `${overdueCount} ${overdueCount === 1 ? 'rental is' : 'rentals are'} past the return time`
+                  + (projectedLateFeeTotal > 0 ? `, with Rs ${projectedLateFeeTotal} in late fees running so far` : '')
+                  + '. Call the rider, or ask for their live location. The late fee is charged when the return is confirmed, and a rider who extends clears the overdue by buying more time.'}
+            </p>
+          </div>
+          {/* The same table the live rentals use, held to the overdue ones: the
+              trip clock, the running late fee and the return actions are what
+              an overdue rental is worked on with. */}
+          <LiveRentalsTable
+            allBookings={overdueBookings}
+            ops="late"
+            showSubTabs={false}
+            onConfirmReturn={handleConfirmReturn}
+            onRejectReturn={handleRejectReturn}
+            actionLoading={actionLoading}
+            onEdit={setEditingBooking}
+            onDataChanged={() => fetchAllBookings({ silent: true })}
+          />
+        </div>
       ) : activeTab === 'cod' ? (
         <div className="space-y-4">
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -964,7 +1016,9 @@ const fmtDateTime = (value) => {
 };
 
 // --- LIVE RENTALS TABLE ---
-function LiveRentalsTable({ allBookings, ops, onSelectOps, onConfirmReturn, onRejectReturn, actionLoading, onEdit, onDataChanged }) {
+// `showSubTabs` is off on the Overdue tab, where the rows are already held to
+// the overdue rentals and the live sub-views would only lead back out of it.
+function LiveRentalsTable({ allBookings, ops, onSelectOps, onConfirmReturn, onRejectReturn, actionLoading, onEdit, onDataChanged, showSubTabs = true }) {
   const [selectedRental, setSelectedRental] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
   // bookingId -> { lat, lng, accuracy, updatedAt } reported back over the socket
@@ -1116,6 +1170,7 @@ function LiveRentalsTable({ allBookings, ops, onSelectOps, onConfirmReturn, onRe
   return (
     <div className="space-y-4">
       {/* Sub-tabs for operational views */}
+      {showSubTabs && (
       <div className="flex flex-wrap items-center gap-2">
         <button
           onClick={() => onSelectOps?.('live')}
@@ -1158,6 +1213,7 @@ function LiveRentalsTable({ allBookings, ops, onSelectOps, onConfirmReturn, onRe
           Extensions ({rawLive.filter(b => b.status === 'ACTIVE' || b.status === 'OVERDUE' || b.statusHistory?.some(h => h.note?.includes('Extend') || h.status === 'EXTENDED')).length})
         </button>
       </div>
+      )}
 
       {ops === 'extensions' && <ExtensionRequestsPanel onDecided={onDataChanged} />}
 
@@ -1341,7 +1397,7 @@ function LiveRentalsTable({ allBookings, ops, onSelectOps, onConfirmReturn, onRe
             {searchFiltered.length === 0 && (
               <tr>
                 <td colSpan="8" className="px-6 py-12 text-center text-gray-500">
-                  No live active rentals currently.
+                  {ops === 'late' ? 'Nothing is overdue right now.' : 'No live active rentals currently.'}
                 </td>
               </tr>
             )}

@@ -64,6 +64,16 @@ export const idParamSchema = {
   }),
 };
 
+// Which of a booking's invoices to download: the rental, or one extension.
+export const invoicePartSchema = {
+  params: Joi.object({
+    id: Joi.string().hex().length(24).required(),
+  }),
+  query: Joi.object({
+    part: Joi.string().uppercase().pattern(/^(BASE|EXT\d{1,3})$/).default('BASE'),
+  }),
+};
+
 export const extendBookingSchema = {
   params: Joi.object({
     id: Joi.string().hex().length(24).required(),

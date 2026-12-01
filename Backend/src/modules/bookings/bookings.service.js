@@ -1354,6 +1354,12 @@ const applyExtension = async (booking, userId, { extraMs, extensionCost, note, i
   // behind us therefore restarts from now.
   const extendFrom = (date) => new Date(Math.max(new Date(date).getTime(), nowMs) + extraMs);
 
+  // The deadline as it stands before this extension moves it. The original
+  // booking's invoice bills up to the first one of these and then never changes,
+  // so it is kept the first time the rental is extended.
+  const previousDeadline = booking.tripEndsAt || booking.endDate;
+  if (!booking.baseEndDate && previousDeadline) booking.baseEndDate = new Date(previousDeadline);
+
   // A started trip runs on tripEndsAt, so that is the deadline the extension
   // has to move for the timer and the reminder to follow.
   let newTripEndsAt = null;
@@ -1379,8 +1385,9 @@ const applyExtension = async (booking, userId, { extraMs, extensionCost, note, i
   booking.endDate = newEndDate;
   booking.totalAmount = (booking.totalAmount || 0) + extensionCost;
 
-  // Recorded on the booking so the invoice - the rider's and the admin's, both
-  // derived from this same total - can itemise what the extension added.
+  // Recorded on the booking so this extension can be billed as an invoice of
+  // its own, leaving the original booking's invoice untouched.
+  const newDeadline = newTripEndsAt || newEndDate;
   booking.extensions.push({
     at: new Date(nowMs),
     label: invoiceLine?.label || note,
@@ -1388,6 +1395,11 @@ const applyExtension = async (booking, userId, { extraMs, extensionCost, note, i
     amount: extensionCost,
     paymentMode: invoiceLine?.paymentMode || 'NONE',
     payment: invoiceLine?.payment || null,
+    // The time actually bought. A deadline that had already passed restarts the
+    // clock from now (see extendFrom), so this is not always the old deadline -
+    // the overrun before it is covered by the late fee, not by this extension.
+    periodFrom: new Date(newDeadline.getTime() - extraMs),
+    periodTo: new Date(newDeadline),
   });
 
   booking.statusHistory.push({
@@ -1701,65 +1713,132 @@ export const listExtensionRequests = async ({ status } = {}) => {
     .lean();
 };
 
-/**
- * Splits a booking's live total into the rows an invoice shows. `rentalBase` and
- * `taxAmount` are written once when the booking is created, so on an extended
- * rental they no longer add up to `totalAmount` - the tax is re-derived from the
- * live total whenever that is the case, and each extension gets its own line.
- *
- * Everything the app stores is GST-inclusive, so a line's ex-tax value is
- * `amount / (1 + rate)`. The rental row absorbs the rounding, which keeps the
- * rows summing to the total exactly.
- */
-export const buildInvoiceBreakdown = (booking, gstRateNum) => {
-  const totalAmount = booking?.totalAmount || 0;
+const round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+
+/** Splits a GST-inclusive amount into its ex-tax value and the tax on it. */
+const splitInclusiveAmount = (amount, gstRateNum) => {
+  const gross = round2(amount);
   const divisor = 1 + (Number(gstRateNum) || 0) / 100;
-  const round2 = (n) => Math.round(n * 100) / 100;
-
-  const storedBase = Number(booking?.rentalBase) || 0;
-  const storedTax = Number(booking?.taxAmount) || 0;
-  const storedReconciles = storedBase > 0
-    && storedTax > 0
-    && Math.abs(storedBase + storedTax - totalAmount) < 1;
-
-  const taxAmount = storedReconciles ? storedTax : round2(totalAmount - totalAmount / divisor);
-  const baseAmount = round2(totalAmount - taxAmount);
-
-  const extensions = Array.isArray(booking?.extensions) ? booking.extensions : [];
-  const extensionLines = extensions
-    .filter((ext) => (ext?.amount || 0) > 0)
-    .map((ext) => ({
-      label: ext.label || 'Rental extension',
-      amount: round2((ext.amount || 0) / divisor),
-      unpaid: ext.paymentMode === 'CASH',
-    }));
-
-  const extensionsBase = round2(extensionLines.reduce((sum, line) => sum + line.amount, 0));
-  const lineItems = [
-    { label: 'Rental charges', amount: round2(baseAmount - extensionsBase) },
-    ...extensionLines,
-  ];
-
-  return { taxAmount, baseAmount, lineItems, extensionsTotal: round2(extensions.reduce((s, e) => s + (e?.amount || 0), 0)) };
+  const taxAmount = round2(gross - gross / divisor);
+  return { baseAmount: round2(gross - taxAmount), taxAmount };
 };
 
-/**
- * The period an invoice is billing for. It runs from the handover (the booked
- * start until the EV is actually collected) to the live deadline, so extending a
- * rental moves the invoice's "to" date along with its total.
- */
-export const buildInvoicePeriod = (booking) => {
-  const from = booking?.actualPickupAt || booking?.startDate || null;
-  const to = booking?.tripEndsAt || booking?.endDate || null;
-  const days = from && to ? daysFromMs(new Date(to) - new Date(from)) : 0;
-  return { rentalFrom: from, rentalTo: to, rentalDays: days };
-};
+const extensionsOf = (booking) =>
+  (Array.isArray(booking?.extensions) ? booking.extensions : []).filter((ext) => (ext?.amount || 0) > 0);
+
+const invoiceRefOf = (booking) =>
+  booking?.bookingId || booking?._id?.toString().slice(-6).toUpperCase() || 'UNKNOWN';
 
 /**
- * The rider's own invoice for a booking. Built from the booking rather than a
- * stored row because invoices are derived, not persisted (see models/Invoice.js).
+ * Every invoice a booking has: one for the original rental, and one for each
+ * extension. An extension is a fresh supply bought later, at its own price, for
+ * its own stretch of time, so it is billed by its own document rather than
+ * folded into the invoice already issued for the first rental - extending a
+ * rental therefore never changes the invoice the rider already has.
+ *
+ * `totalAmount` on the booking is the running total of all of them, so the
+ * original rental is what is left once every extension is taken off it.
+ * Everything stored is GST-inclusive, and each invoice derives its own tax.
+ *
+ * The periods come from `baseEndDate` and `extensions[].periodFrom|periodTo`,
+ * both written since invoices were split. A booking extended before that falls
+ * back to the extensions' own timestamps, which brackets each period closely
+ * enough to read, so its invoices still split rather than stay merged.
  */
-export const getBookingInvoice = async (bookingId, userId) => {
+export const buildBookingInvoices = (booking, gstRateNum) => {
+  if (!booking) return [];
+
+  const extensions = extensionsOf(booking);
+  const liveDeadline = booking.tripEndsAt || booking.endDate || null;
+  const rentalFrom = booking.actualPickupAt || booking.startDate || null;
+  const periodDays = (from, to) => (from && to ? daysFromMs(new Date(to) - new Date(from)) : 0);
+
+  // --- the original rental ---
+  const extensionsTotal = round2(extensions.reduce((sum, ext) => sum + (ext.amount || 0), 0));
+  const baseTotal = round2(Math.max(0, (booking.totalAmount || 0) - extensionsTotal));
+
+  // `rentalBase` and `taxAmount` are written once, when the booking is created,
+  // so they are the original rental's own figures - preferred over re-deriving
+  // them whenever they still add up to what is left after the extensions.
+  const storedBase = Number(booking.rentalBase) || 0;
+  const storedTax = Number(booking.taxAmount) || 0;
+  const storedReconciles = storedBase > 0 && storedTax > 0
+    && Math.abs(storedBase + storedTax - baseTotal) < 1;
+  const baseSplit = storedReconciles
+    ? { baseAmount: round2(baseTotal - storedTax), taxAmount: storedTax }
+    : splitInclusiveAmount(baseTotal, gstRateNum);
+
+  const baseTo = booking.baseEndDate || extensions[0]?.periodFrom || extensions[0]?.at || liveDeadline;
+
+  const ref = invoiceRefOf(booking);
+  const invoices = [{
+    part: 'BASE',
+    extensionIndex: null,
+    invoiceId: `INV-${ref}`,
+    date: booking.actualReturnAt || booking.createdAt,
+    rentalFrom,
+    rentalTo: baseTo,
+    rentalDays: periodDays(rentalFrom, baseTo),
+    totalAmount: baseTotal,
+    baseAmount: baseSplit.baseAmount,
+    taxAmount: baseSplit.taxAmount,
+    lineItems: [{ label: 'Rental charges', amount: baseSplit.baseAmount }],
+    serviceFee: booking.serviceFee || 0,
+    platformFee: booking.platformFee || 0,
+    paymentMethod: booking.paymentMethod || 'CASH',
+    unpaidCash: false,
+  }];
+
+  // --- one invoice per extension ---
+  extensions.forEach((ext, idx) => {
+    const split = splitInclusiveAmount(ext.amount, gstRateNum);
+    // Without a recorded window, an extension is taken to run from when it was
+    // bought until the next one was - which is how the rental actually ran, give
+    // or take the hours between the old deadline and the rider renewing.
+    const from = ext.periodFrom
+      || extensions[idx - 1]?.periodTo
+      || (idx === 0 ? (booking.baseEndDate || ext.at) : ext.at);
+    const to = ext.periodTo || extensions[idx + 1]?.periodFrom || extensions[idx + 1]?.at || liveDeadline;
+
+    invoices.push({
+      part: `EXT${idx + 1}`,
+      extensionIndex: idx,
+      invoiceId: `INV-${ref}-EXT${idx + 1}`,
+      date: ext.at,
+      rentalFrom: from,
+      rentalTo: to,
+      rentalDays: ext.durationDays || periodDays(from, to),
+      totalAmount: round2(ext.amount),
+      baseAmount: split.baseAmount,
+      taxAmount: split.taxAmount,
+      lineItems: [{ label: ext.label || 'Rental extension', amount: split.baseAmount }],
+      // The service and platform fees are charged on the booking, not again on
+      // the extra time bought later.
+      serviceFee: 0,
+      platformFee: 0,
+      paymentMethod: ext.paymentMode === 'NONE' ? (booking.paymentMethod || 'CASH') : ext.paymentMode,
+      // A cash extension is settled at the hub, so approving it does not pay it.
+      unpaidCash: ext.paymentMode === 'CASH',
+    });
+  });
+
+  return invoices;
+};
+
+/** The customer and vehicle header every invoice for a booking shares. */
+const invoiceParty = (booking) => ({
+  bookingId: booking.bookingId,
+  bookingDbId: booking._id,
+  customerName: booking.user?.fullName || booking.user?.name || 'Customer',
+  customerPhone: booking.user?.phone || '',
+  customerEmail: booking.user?.email || '',
+  vehicleName: booking.vehicle
+    ? `${booking.vehicle.brand || ''} ${booking.vehicle.model || booking.vehicle.name || ''}`.trim()
+    : 'EV Rental',
+  plateNumber: booking.assignedPlateNumber || booking.vehicle?.plateNumber || '',
+});
+
+const loadOwnBooking = async (bookingId, userId) => {
   const booking = await Booking.findById(bookingId)
     .populate('user', 'fullName phone email')
     .populate('vehicle', 'name brand model plateNumber');
@@ -1767,35 +1846,41 @@ export const getBookingInvoice = async (bookingId, userId) => {
   if (booking.user._id.toString() !== userId) {
     throw new ForbiddenError('Not allowed to view this invoice');
   }
+  return booking;
+};
 
+/**
+ * The rider's invoices for a booking: the rental, plus one per extension. Built
+ * from the booking rather than stored rows because invoices are derived, not
+ * persisted (see models/Invoice.js).
+ */
+export const getBookingInvoices = async (bookingId, userId) => {
+  const booking = await loadOwnBooking(bookingId, userId);
   const pricingSettings = await settingsService.getSettings('pricing');
   const gstRateNum = Number(pricingSettings.gstRate ?? 18);
-  const totalAmount = booking.totalAmount || 0;
-  const { taxAmount, baseAmount, lineItems } = buildInvoiceBreakdown(booking, gstRateNum);
-  const period = buildInvoicePeriod(booking);
+  const party = invoiceParty(booking);
 
-  return {
-    invoiceId: `INV-${booking.bookingId || booking._id.toString().slice(-6).toUpperCase()}`,
-    bookingId: booking.bookingId,
-    date: booking.actualReturnAt || booking.createdAt,
-    ...period,
-    customerName: booking.user?.fullName || 'Customer',
-    customerPhone: booking.user?.phone || '',
-    customerEmail: booking.user?.email || '',
-    vehicleName: booking.vehicle
-      ? `${booking.vehicle.brand || ''} ${booking.vehicle.model || booking.vehicle.name || ''}`.trim()
-      : 'EV Rental',
-    plateNumber: booking.assignedPlateNumber || booking.vehicle?.plateNumber || '',
-    baseAmount,
-    taxAmount,
-    lineItems,
-    serviceFee: booking.serviceFee || 0,
-    platformFee: booking.platformFee || 0,
-    totalAmount,
+  return buildBookingInvoices(booking, gstRateNum).map((invoice) => ({
+    ...party,
+    ...invoice,
     gstRate: `${gstRateNum}%`,
-    status: booking.status === 'COMPLETED' ? 'Paid' : 'Confirmed',
-    paymentMethod: booking.paymentMethod || 'CASH',
-  };
+    status: invoice.unpaidCash
+      ? 'Unpaid'
+      : booking.status === 'COMPLETED' ? 'Paid' : 'Confirmed',
+  }));
+};
+
+/**
+ * One of those invoices, for the PDF. `part` is 'BASE' - the original rental,
+ * and what the rider's Invoice button asks for - or 'EXT1', 'EXT2', ... for an
+ * extension.
+ */
+export const getBookingInvoice = async (bookingId, userId, part = 'BASE') => {
+  const invoices = await getBookingInvoices(bookingId, userId);
+  const wanted = String(part || 'BASE').toUpperCase();
+  const invoice = invoices.find((inv) => inv.part === wanted);
+  if (!invoice) throw new NotFoundError('Invoice not found for this booking');
+  return invoice;
 };
 
 export const getPendingExtensionRequest = async (bookingId, userId) =>

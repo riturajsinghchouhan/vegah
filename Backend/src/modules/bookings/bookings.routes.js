@@ -88,10 +88,18 @@ router.get(
   bookingsController.getPendingExtensionRequest
 );
 
-// Rider downloads the invoice for their own booking
+// Every invoice the rider's booking has: the rental, plus one per extension
+router.get(
+  '/:id/invoices',
+  validate(bookingsValidation.idParamSchema),
+  bookingsController.listBookingInvoices
+);
+
+// Rider downloads one of them. `?part=BASE` (the default) is the rental itself,
+// `?part=EXT1` and so on are the extensions.
 router.get(
   '/:id/invoice',
-  validate(bookingsValidation.idParamSchema),
+  validate(bookingsValidation.invoicePartSchema),
   bookingsController.downloadBookingInvoice
 );
 

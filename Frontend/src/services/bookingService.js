@@ -142,8 +142,19 @@ export const bookingService = {
     return response.data.data;
   },
 
-  async downloadInvoice(bookingId, invoiceName) {
-    const response = await api.get(`/bookings/${bookingId}/invoice`, { responseType: 'blob' });
+  // A booking has one invoice for the rental and one for each extension, so the
+  // list says which ones exist before any of them is downloaded.
+  async listInvoices(bookingId) {
+    const response = await api.get(`/bookings/${bookingId}/invoices`);
+    return response.data.data || [];
+  },
+
+  // `part` is 'BASE' (the rental itself) or 'EXT1', 'EXT2', ...
+  async downloadInvoice(bookingId, invoiceName, part = 'BASE') {
+    const response = await api.get(`/bookings/${bookingId}/invoice`, {
+      params: { part },
+      responseType: 'blob',
+    });
     saveBlob(response.data, `${invoiceName || `invoice-${bookingId}`}.pdf`);
   },
 

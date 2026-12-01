@@ -34,7 +34,7 @@ export const adminService = {
   async downloadInvoice(invoiceId, fileName) {
     let res;
     try {
-      res = await adminApi.get(`/admin/finance/tax-billing/invoices/${invoiceId}/download`, {
+      res = await adminApi.get(`/admin/finance/tax-billing/invoices/${encodeURIComponent(invoiceId)}/download`, {
         responseType: 'blob',
       });
     } catch (err) {
@@ -341,7 +341,7 @@ export const adminService = {
     return res.data.data;
   },
   async deleteInvoice(id) {
-    const res = await adminApi.delete(`/admin/finance/tax-billing/invoices/${id}`);
+    const res = await adminApi.delete(`/admin/finance/tax-billing/invoices/${encodeURIComponent(id)}`);
     return res.data.data;
   },
   async getDeletedInvoices() {

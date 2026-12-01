@@ -142,9 +142,26 @@ export const requestCashExtension = async (req, res, next) => {
   }
 };
 
+// The rental's own invoice, plus one for every extension. Each is downloaded
+// separately, so the rider's list has to name them.
+export const listBookingInvoices = async (req, res, next) => {
+  try {
+    const invoices = await bookingsService.getBookingInvoices(req.params.id, req.user.id);
+    sendSuccess(res, 200, 'Invoices fetched successfully', invoices);
+  } catch (error) {
+    next(error);
+  }
+};
+
 export const downloadBookingInvoice = async (req, res, next) => {
   try {
-    const invoice = await bookingsService.getBookingInvoice(req.params.id, req.user.id);
+    // No `part` means the original rental, which is what an older app build and
+    // every non-extended booking asks for.
+    const invoice = await bookingsService.getBookingInvoice(
+      req.params.id,
+      req.user.id,
+      req.query.part || req.params.part,
+    );
     streamInvoicePdf(invoice, res);
   } catch (error) {
     next(error);

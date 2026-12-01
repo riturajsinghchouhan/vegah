@@ -4,7 +4,7 @@ import Booking from '../../models/Booking.js';
 import Refund from '../../models/Refund.js';
 import Invoice, { INVOICE_STATUSES, INVOICE_PAYMENT_MODES } from '../../models/Invoice.js';
 import * as settingsService from '../settings/settings.service.js';
-import { buildInvoiceBreakdown, buildInvoicePeriod } from '../bookings/bookings.service.js';
+import { buildBookingInvoices } from '../bookings/bookings.service.js';
 import { BadRequestError, NotFoundError } from '../../utils/errors.js';
 
 export const getFinanceSummary = async (query = {}) => {
@@ -94,23 +94,71 @@ const BILLABLE_BOOKING_STATUSES = [
   'COMPLETED',
 ];
 
+const BOOKING_INVOICE_FIELDS = 'bookingId user vehicle rentalBase serviceFee platformFee taxAmount '
+  + 'totalAmount paymentMethod status createdAt extensions lateFee startDate endDate baseEndDate '
+  + 'actualPickupAt actualReturnAt tripEndsAt assignedPlateNumber';
+
+// A system invoice has no row of its own, so it is identified by what it was
+// derived from: the payment or booking id for a rental, and that id plus the
+// extension's own suffix for an extension. See models/Invoice.js for how a
+// deleted one is tracked under this same key.
+const systemInvoiceId = (rootId, part) => (part === 'BASE' ? String(rootId) : `${rootId}:${part}`);
+
+/**
+ * Turns one booking into the invoices the billing screen lists: the rental, and
+ * one for each extension (see buildBookingInvoices). `rootId` is the payment the
+ * rental was settled by, when there is one, so an invoice keeps the id it was
+ * binned or downloaded under before extensions were billed separately.
+ */
+const bookingInvoiceRows = (booking, { gstRateNum, rootId, date, paymentMethod, platformFeeDefault, isPaid, extensionPaid }) =>
+  buildBookingInvoices(booking, gstRateNum).map((invoice) => ({
+    id: systemInvoiceId(rootId, invoice.part),
+    invoiceId: invoice.invoiceId,
+    part: invoice.part,
+    bookingId: booking?.bookingId || null,
+    bookingDbId: booking?._id || null,
+    customerName: booking?.user?.fullName || booking?.user?.name || 'Customer',
+    customerEmail: booking?.user?.email || '',
+    customerPhone: booking?.user?.phone || '',
+    vehicleName: booking?.vehicle
+      ? `${booking.vehicle.brand || ''} ${booking.vehicle.model || booking.vehicle.name || ''}`.trim()
+      : 'EV Rental',
+    plateNumber: booking?.assignedPlateNumber || booking?.vehicle?.plateNumber || '',
+    // The rental is dated by how it was settled; an extension by when it was bought.
+    date: invoice.part === 'BASE' ? (date || invoice.date) : invoice.date,
+    rentalFrom: invoice.rentalFrom,
+    rentalTo: invoice.rentalTo,
+    rentalDays: invoice.rentalDays,
+    totalAmount: invoice.totalAmount,
+    baseAmount: invoice.baseAmount,
+    taxAmount: invoice.taxAmount,
+    lineItems: invoice.lineItems,
+    serviceFee: invoice.serviceFee,
+    platformFee: invoice.part === 'BASE' ? (invoice.platformFee || platformFeeDefault || 0) : 0,
+    gstRate: `${gstRateNum}%`,
+    status: invoice.part === 'BASE'
+      ? isPaid(invoice)
+      : extensionPaid(booking?.extensions?.[invoice.extensionIndex], invoice),
+    paymentMethod: invoice.part === 'BASE' ? (paymentMethod || invoice.paymentMethod) : invoice.paymentMethod,
+    source: 'SYSTEM',
+  }));
+
 // Invoices derived from payments and bookings. They have no row of their own;
 // see models/Invoice.js for how deleted ones are tracked.
 const buildSystemInvoices = async (pricingSettings) => {
   const gstRateNum = Number(pricingSettings.gstRate ?? 18);
-  const gstDivisor = 1 + (gstRateNum / 100);
+  const platformFeeDefault = Number(pricingSettings.platformFee ?? 20);
 
-  // 1. Fetch successful payments. An EXTENSION payment is deliberately not an
-  // invoice of its own: extending a rental raises the booking's totalAmount, so
-  // the booking's existing invoice is the one that has to grow. Billing it twice
-  // - once as the booking, once as the extension - would double-count the money.
+  // 1. Fetch successful payments. An EXTENSION payment is not listed in its own
+  // right: the extension is already billed as an invoice built off the booking,
+  // and listing the payment as well would bill the same money twice.
   const payments = await Payment.find({
     status: { $in: ['SUCCESS', 'COMPLETED'] },
     purpose: { $ne: 'EXTENSION' },
   })
     .populate({
       path: 'booking',
-      select: 'bookingId user vehicle rentalBase serviceFee platformFee taxAmount totalAmount paymentMethod status createdAt extensions lateFee startDate endDate actualPickupAt tripEndsAt',
+      select: BOOKING_INVOICE_FIELDS,
       populate: [
         { path: 'user', select: 'fullName name email phone' },
         { path: 'vehicle', select: 'name brand model plateNumber' }
@@ -119,16 +167,6 @@ const buildSystemInvoices = async (pricingSettings) => {
     .sort({ createdAt: -1 });
 
   const paymentBookingIds = payments.map(p => p.booking?._id?.toString()).filter(Boolean);
-
-  // What has actually been settled per booking, extension payments included, so
-  // an invoice whose total grew by a cash extension still owed at the hub is
-  // reported as Unpaid rather than Paid.
-  const settledByBooking = new Map();
-  const settledRows = await Payment.aggregate([
-    { $match: { status: { $in: ['SUCCESS', 'COMPLETED'] } } },
-    { $group: { _id: '$booking', paid: { $sum: '$amount' } } },
-  ]);
-  settledRows.forEach((row) => settledByBooking.set(String(row._id), row.paid || 0));
 
   // 2. Every other booking that reached a billable state (e.g. CASH or WALLET
   // rentals that never create a Payment row). A rental still out or past due is
@@ -143,78 +181,87 @@ const buildSystemInvoices = async (pricingSettings) => {
     .populate('vehicle', 'name brand model plateNumber')
     .sort({ createdAt: -1 });
 
-  const invoicesFromPayments = payments.map(p => {
+  // Whether each extension has actually been collected. An online extension is
+  // paid the moment it is applied; a cash one is settled at the hub later, so
+  // its invoice stays Unpaid until that Payment row succeeds.
+  const extensionPaymentIds = [...payments.map(p => p.booking), ...additionalBookings]
+    .flatMap((booking) => (booking?.extensions || []).map((ext) => ext?.payment))
+    .filter(Boolean);
+  const settledExtensionPayments = new Set();
+  if (extensionPaymentIds.length) {
+    const rows = await Payment.find({
+      _id: { $in: extensionPaymentIds },
+      status: { $in: ['SUCCESS', 'COMPLETED'] },
+    }).select('_id').lean();
+    rows.forEach((row) => settledExtensionPayments.add(String(row._id)));
+  }
+
+  const extensionPaid = (extension) => {
+    if (!extension) return 'Unpaid';
+    if (extension.payment) return settledExtensionPayments.has(String(extension.payment)) ? 'Paid' : 'Unpaid';
+    // An hourly extension carries no payment of its own; it is collected with
+    // the booking, so it is settled once the rental is closed.
+    return extension.paymentMode === 'CASH' ? 'Unpaid' : 'Paid';
+  };
+
+  const invoicesFromPayments = payments.flatMap((p) => {
     const booking = p.booking;
-    // The booking's live total, not the amount of this one payment: that is what
-    // an extension raises, and the invoice has to follow it.
-    const totalAmount = booking?.totalAmount || p.amount || 0;
-    const { taxAmount, baseAmount, lineItems } = booking
-      ? buildInvoiceBreakdown(booking, gstRateNum)
-      : {
-        taxAmount: +(totalAmount - (totalAmount / gstDivisor)).toFixed(2),
-        baseAmount: +(totalAmount / gstDivisor).toFixed(2),
-        lineItems: [{ label: 'Rental charges', amount: +(totalAmount / gstDivisor).toFixed(2) }],
-      };
-    const settled = settledByBooking.get(String(booking?._id)) ?? p.amount ?? 0;
+    if (!booking) {
+      // A payment whose booking is gone can still only be reported as itself.
+      const totalAmount = p.amount || 0;
+      const divisor = 1 + (gstRateNum / 100);
+      const taxAmount = +(totalAmount - (totalAmount / divisor)).toFixed(2);
+      const baseAmount = +(totalAmount - taxAmount).toFixed(2);
+      return [{
+        id: String(p._id),
+        invoiceId: `INV-${p._id.toString().slice(-6).toUpperCase()}`,
+        part: 'BASE',
+        bookingId: null,
+        bookingDbId: null,
+        customerName: 'Customer',
+        customerEmail: '',
+        customerPhone: '',
+        vehicleName: 'EV Rental',
+        plateNumber: '',
+        date: p.paidAt || p.createdAt,
+        rentalFrom: null,
+        rentalTo: null,
+        rentalDays: 0,
+        totalAmount,
+        baseAmount,
+        taxAmount,
+        lineItems: [{ label: 'Rental charges', amount: baseAmount }],
+        serviceFee: 0,
+        platformFee: platformFeeDefault,
+        gstRate: `${gstRateNum}%`,
+        status: 'Paid',
+        paymentMethod: p.method || 'ONLINE',
+        source: 'SYSTEM',
+      }];
+    }
 
-    const invoiceNumber = booking?.bookingId
-      ? `INV-${booking.bookingId}`
-      : `INV-${p._id.toString().slice(-6).toUpperCase()}`;
-
-    return {
-      id: p._id,
-      invoiceId: invoiceNumber,
-      bookingId: booking?.bookingId || null,
-      bookingDbId: booking?._id || null,
-      customerName: booking?.user?.fullName || booking?.user?.name || 'Customer',
-      customerEmail: booking?.user?.email || '',
-      customerPhone: booking?.user?.phone || '',
-      vehicleName: booking?.vehicle ? `${booking.vehicle.brand || ''} ${booking.vehicle.model || booking.vehicle.name || ''}`.trim() : 'EV Rental',
-      plateNumber: booking?.vehicle?.plateNumber || '',
+    return bookingInvoiceRows(booking, {
+      gstRateNum,
+      rootId: p._id,
       date: p.paidAt || p.createdAt,
-      ...buildInvoicePeriod(booking),
-      totalAmount,
-      baseAmount,
-      taxAmount,
-      lineItems,
-      serviceFee: booking?.serviceFee || 0,
-      platformFee: booking?.platformFee || Number(pricingSettings.platformFee ?? 20),
-      gstRate: `${gstRateNum}%`,
-      // Rs 1 of slack so rounding on a derived total cannot flip a paid invoice.
-      status: settled + 1 >= totalAmount ? 'Paid' : 'Unpaid',
-      paymentMethod: p.method || booking?.paymentMethod || 'ONLINE',
-      source: 'SYSTEM',
-    };
+      paymentMethod: p.method || booking.paymentMethod || 'ONLINE',
+      platformFeeDefault,
+      // This payment settled the rental itself, so the rental's own invoice is
+      // paid regardless of what is still owed on any extension.
+      isPaid: () => 'Paid',
+      extensionPaid,
+    });
   });
 
-  const invoicesFromBookings = additionalBookings.map(b => {
-    const totalAmount = b.totalAmount || 0;
-    const { taxAmount, baseAmount, lineItems } = buildInvoiceBreakdown(b, gstRateNum);
-
-    return {
-      id: b._id,
-      invoiceId: `INV-${b.bookingId || b._id.toString().slice(-6).toUpperCase()}`,
-      bookingId: b.bookingId,
-      bookingDbId: b._id,
-      customerName: b.user?.fullName || b.user?.name || 'Customer',
-      customerEmail: b.user?.email || '',
-      customerPhone: b.user?.phone || '',
-      vehicleName: b.vehicle ? `${b.vehicle.brand || ''} ${b.vehicle.model || b.vehicle.name || ''}`.trim() : 'EV Rental',
-      plateNumber: b.vehicle?.plateNumber || '',
-      date: b.createdAt,
-      ...buildInvoicePeriod(b),
-      totalAmount,
-      baseAmount,
-      taxAmount,
-      lineItems,
-      serviceFee: b.serviceFee || 0,
-      platformFee: b.platformFee || Number(pricingSettings.platformFee ?? 20),
-      gstRate: `${gstRateNum}%`,
-      status: b.status === 'COMPLETED' ? 'Paid' : b.status === 'OVERDUE' ? 'Unpaid' : 'Confirmed',
-      paymentMethod: b.paymentMethod || 'CASH',
-      source: 'SYSTEM',
-    };
-  });
+  const invoicesFromBookings = additionalBookings.flatMap((b) => bookingInvoiceRows(b, {
+    gstRateNum,
+    rootId: b._id,
+    date: b.createdAt,
+    paymentMethod: b.paymentMethod || 'CASH',
+    platformFeeDefault,
+    isPaid: () => (b.status === 'COMPLETED' ? 'Paid' : b.status === 'OVERDUE' ? 'Unpaid' : 'Confirmed'),
+    extensionPaid,
+  }));
 
   return [...invoicesFromPayments, ...invoicesFromBookings];
 };
@@ -297,9 +344,15 @@ const toAmount = (value, field) => {
   return Math.round(num * 100) / 100;
 };
 
+// A manual invoice is addressed by its own _id; a system one by the key it was
+// derived under, which for an extension carries a `:EXT1` suffix (see
+// systemInvoiceId) and so is not an ObjectId on its own.
 const assertValidId = (id) => {
-  if (!mongoose.Types.ObjectId.isValid(id)) throw new BadRequestError('Invalid invoice id');
+  const root = String(id || '').split(':')[0];
+  if (!mongoose.Types.ObjectId.isValid(root)) throw new BadRequestError('Invalid invoice id');
 };
+
+const isObjectId = (id) => mongoose.Types.ObjectId.isValid(String(id || ''));
 
 const generateManualInvoiceId = () => {
   const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' }).replace(/-/g, '');
@@ -365,13 +418,16 @@ export const createInvoice = async (body = {}, adminId) => {
 
 /**
  * Moves an invoice to the bin. `id` is a manual invoice's _id, or the
- * payment/booking id a system invoice is derived from. The payment or booking
+ * key a system invoice is derived from (the payment or booking id, plus `:EXT1`
+ * and so on for an extension - see systemInvoiceId). The payment or booking
  * itself is never modified.
  */
 export const deleteInvoice = async (id, adminId) => {
   assertValidId(id);
 
-  const manual = await Invoice.findOne({ _id: id, source: 'MANUAL', deletedAt: null });
+  const manual = isObjectId(id)
+    ? await Invoice.findOne({ _id: id, source: 'MANUAL', deletedAt: null })
+    : null;
   if (manual) {
     manual.deletedAt = new Date();
     manual.deletedBy = adminId || null;
