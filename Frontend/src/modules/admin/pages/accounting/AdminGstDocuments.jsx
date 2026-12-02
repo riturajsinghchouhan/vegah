@@ -266,7 +266,7 @@ const AdminGstDocuments = () => {
       >
         {documents.length === 0 && !loading ? (
           <p className="px-6 py-8 text-sm text-gray-500">
-            No documents in this range. Tax invoices are issued automatically when a booking completes.
+            No documents in this range. Tax invoices are issued automatically when a booking is paid for.
           </p>
         ) : (
           <div className="overflow-x-auto">

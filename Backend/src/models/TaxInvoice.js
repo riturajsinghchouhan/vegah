@@ -5,6 +5,17 @@ const { Schema } = mongoose;
 export const DOCUMENT_TYPES = ['INVOICE', 'CREDIT_NOTE'];
 export const TAX_INVOICE_STATUSES = ['ISSUED', 'CANCELLED'];
 
+// What a booking invoice bills. The rental is invoiced when it is paid for,
+// before anything later is known, so whatever is charged afterwards -- each
+// extension, and a late fee found at the return -- is a supply of its own and
+// gets a document of its own rather than an edit to one already issued.
+export const INVOICE_PARTS = ['BASE', 'EXTENSION', 'LATE_FEE'];
+
+// The pre-split index, which allowed one invoice per booking. It has to be
+// dropped before a booking can carry an extension or late-fee invoice; see
+// scripts/drop-legacy-taxinvoice-index.js.
+export const LEGACY_BOOKING_INDEX = 'booking_1_documentType_1';
+
 /**
  * The GST document of record.
  *
@@ -49,6 +60,11 @@ const taxInvoiceSchema = new Schema({
 
   booking: { type: Schema.Types.ObjectId, ref: 'Booking', default: null, index: true },
   bookingId: { type: String, default: null },
+  // Credit notes copy the part of the invoice they reverse.
+  part: { type: String, enum: INVOICE_PARTS, default: 'BASE' },
+  // The payment an EXTENSION invoice bills. Null for the other parts, which
+  // are one per booking.
+  payment: { type: Schema.Types.ObjectId, ref: 'Payment', default: null },
   user: { type: Schema.Types.ObjectId, ref: 'User', default: null, index: true },
 
   customer: {
@@ -88,11 +104,16 @@ const taxInvoiceSchema = new Schema({
   issuedBy: { type: Schema.Types.ObjectId, ref: 'Admin', default: null },
 }, { timestamps: true });
 
-// One tax invoice per booking. A second one would mean the same supply filed
+// One invoice per supply: one rental, one late fee and one per extension
+// payment for each booking. A second one would mean the same supply filed
 // twice, so the uniqueness is enforced here rather than trusted to callers.
 taxInvoiceSchema.index(
-  { booking: 1, documentType: 1 },
-  { unique: true, partialFilterExpression: { booking: { $type: 'objectId' }, documentType: 'INVOICE' } }
+  { booking: 1, documentType: 1, part: 1, payment: 1 },
+  {
+    unique: true,
+    name: 'booking_invoice_part_unique',
+    partialFilterExpression: { booking: { $type: 'objectId' }, documentType: 'INVOICE' },
+  }
 );
 taxInvoiceSchema.index({ financialYear: 1, sequence: 1 });
 taxInvoiceSchema.index({ date: -1 });

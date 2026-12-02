@@ -3,6 +3,7 @@ import TaxInvoice from '../../models/TaxInvoice.js';
 import logger from '../../utils/logger.js';
 import { NotFoundError, BadRequestError } from '../../utils/errors.js';
 import { isInterStateSupply } from '../../utils/gst.js';
+import * as taxInvoiceService from '../../modules/finance/taxInvoice.service.js';
 import * as client from './zoho.client.js';
 import * as customers from './zoho.customers.js';
 import { getConfig, assertReadyFor, taxIdForRate } from './zoho.config.js';
@@ -168,8 +169,15 @@ export const voidInvoice = async (taxInvoiceId) => {
   return record.zohoId;
 };
 
-/** Pushes everything issued but not yet in Zoho. Drives the retry button. */
+/**
+ * Pushes everything issued but not yet in Zoho. Drives the retry button.
+ *
+ * Issues what is missing first: a booking paid for while Zoho was unset, or
+ * whose hook failed, otherwise has no document to push and the button would
+ * report nothing to do.
+ */
 export const pushPending = async ({ limit = 50 } = {}) => {
+  const issued = await taxInvoiceService.issueMissing({ limit });
   const synced = await ZohoSync.find({
     entity: { $in: ['INVOICE', 'CREDIT_NOTE'] },
     status: 'SYNCED',
@@ -179,7 +187,13 @@ export const pushPending = async ({ limit = 50 } = {}) => {
     .sort({ date: 1 })
     .limit(limit);
 
-  const result = { attempted: documents.length, synced: 0, failed: 0, errors: [] };
+  const result = {
+    issued: issued.issued,
+    attempted: documents.length,
+    synced: 0,
+    failed: 0,
+    errors: issued.errors.map(({ bookingId, message }) => ({ bookingId, message })),
+  };
   for (const document of documents) {
     try {
       await pushDocument(document);
