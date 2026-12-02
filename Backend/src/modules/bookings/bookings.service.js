@@ -928,13 +928,24 @@ export const handleStatusTransition = async (bookingId, newStatus, options = {})
     // sub-ledger ids stay ObjectIds. Never throws.
     await ledgerHooks.onBookingStatusChange(booking, oldStatus, newStatus);
 
-    // The GST documents follow the ledger. A completed booking is invoiced; a
-    // cancelled one that was already invoiced is credited. Both are idempotent
-    // and neither throws, so this cannot cost us the status change.
+    // The GST documents follow the ledger. A booking is invoiced once it is
+    // paid for: an online or wallet payment moves it to PENDING_VERIFICATION
+    // with the payment already settled, and cash is settled at pickup above.
+    // The other paid-for states are covered too, so a payment that reached a
+    // booking some other way is not missed. The return adds the late fee; a
+    // cancelled booking that was already invoiced is credited. All of these
+    // are idempotent and none throws, so this cannot cost us the status change.
+    const PAID_FOR = [
+      BOOKING_STATUS.PENDING_VERIFICATION,
+      BOOKING_STATUS.CONFIRMED,
+      BOOKING_STATUS.ACTIVE,
+    ];
     if (newStatus === 'COMPLETED') {
       await zohoHooks.onBookingCompleted(booking);
     } else if (newStatus.includes('CANCELLED')) {
       await zohoHooks.onBookingCancelled(booking, booking.cancellationReason);
+    } else if (PAID_FOR.includes(newStatus)) {
+      await zohoHooks.onBookingPaid(booking);
     }
 
     // Populate updated booking for notifications
@@ -1571,6 +1582,9 @@ export const verifyExtensionPayment = async (bookingId, userId, { razorpayOrderI
     },
   });
   await notifyAdminsOfExtension(result.booking, plan, 'ONLINE');
+
+  // Paid online, so it is invoiced now. Never throws.
+  await zohoHooks.onExtensionPaid(result.booking);
   return result;
 };
 

@@ -111,10 +111,17 @@ There is deliberately no update or delete route for a tax invoice.
 
 These are load-bearing. Breaking any of them breaks filing.
 
-- **Invoices are issued on booking `COMPLETED`, not `CONFIRMED`.** By then late
-  fees and damage are known and the amount is final. Invoicing earlier would
-  mean voiding a document every time a booking was cancelled, and a void leaves
-  a gap in the filed series that the CA has to explain.
+- **Invoices are issued when the money is received, one per supply.** The
+  rental (`part: BASE`) is invoiced when the booking is paid for -- online or
+  wallet at payment, cash at pickup. Each extension payment gets its own
+  `EXTENSION` invoice, and a late fee gets a `LATE_FEE` invoice at the return.
+  A paid booking that is then cancelled is credited (one credit note per
+  invoice), never voided, so the series stays gapless. Changed from "invoice on
+  `COMPLETED`" on 2026-12-02 so the rider holds a tax invoice for what they paid.
+- **The old `booking_1_documentType_1` index must be dropped** on each database
+  (`node src/scripts/drop-legacy-taxinvoice-index.js --yes`, then restart).
+  Until then rental invoices work, but extension and late-fee invoices are held
+  back rather than risk a gap in the numbering.
 - **An issued invoice is immutable.** Corrections are credit notes. The
   original stays exactly as filed.
 - **Numbering is atomic and gapless per financial year** (`VG/2026-27/00001`,

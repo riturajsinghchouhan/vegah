@@ -41,47 +41,77 @@ const push = async (label, fn) => {
 };
 
 /**
- * A completed booking is the point at which the supply is final: the rental
- * ran its course, late fees and damage are known, and nothing more will change
- * the amount. Invoicing earlier would mean voiding documents every time a
- * booking was cancelled, and a void leaves a gap in the filed series.
+ * Issues whatever GST documents a booking is due and mirrors them to Zoho.
+ *
+ * Invoices are issued as the money comes in -- the rental when it is paid for,
+ * each extension when that is paid for -- and the late fee at the return, once
+ * it is known. Every step is idempotent, so this runs on each of those events
+ * and on retries alike, and only does what is still missing.
  */
-export const onBookingCompleted = guard('onBookingCompleted', async (booking) => {
-  const taxInvoice = await taxInvoiceService.issueForBooking(booking);
+const issueAndPush = async (booking) => {
+  const { invoices: documents, errors } = await taxInvoiceService.issueDueForBooking(booking);
+  errors.forEach((message) => logger.error(`Tax invoice for ${booking.bookingId} not issued: ${message}`));
+  if (!documents.length) return;
 
   // The deposit is pushed first so it lands as an advance rather than being
-  // swept into the invoice payment that follows.
-  if (Number(booking.securityDeposit) > 0) {
+  // swept into the invoice payment that follows. It is collected together
+  // with the rental, so it goes once the rental is invoiced.
+  const rentalInvoiced = documents.some((document) => (document.part || 'BASE') === 'BASE');
+  if (rentalInvoiced && Number(booking.securityDeposit) > 0) {
     await push('deposit', () => payments.pushDeposit(booking));
   }
 
-  await push('invoice', () => invoices.pushDocument(taxInvoice));
+  for (const document of documents) {
+    await push(`invoice ${document.invoiceNumber}`, () => invoices.pushDocument(document));
+  }
 
-  // Payments collected before completion have no invoice to apply to at the
-  // time they are taken, so they are applied here, once there is one.
+  // Each settled payment is applied to the invoice it paid for.
   const successful = await Payment.find({ booking: booking._id, status: 'SUCCESS' });
   for (const payment of successful) {
     await push(`payment ${payment._id}`, () => payments.pushPayment(payment));
   }
-});
+};
+
+/**
+ * The booking has been paid for: online or from the wallet when the rider
+ * pays, in cash when it is collected at pickup. This is when the rental is
+ * invoiced, so the rider holds a tax invoice for what they paid.
+ */
+export const onBookingPaid = guard('onBookingPaid', issueAndPush);
+
+/** An extension has been paid for, and is invoiced on its own. */
+export const onExtensionPaid = guard('onExtensionPaid', issueAndPush);
+
+/**
+ * A completed booking is the point at which the late fee is known, and the
+ * last point at which a cash extension is certainly collected. Anything the
+ * payment hooks missed is picked up here too.
+ */
+export const onBookingCompleted = guard('onBookingCompleted', issueAndPush);
 
 /**
  * A cancelled booking that was never invoiced needs nothing: there is no
- * document to undo. One that was invoiced is credited, never deleted.
+ * document to undo. One that was invoiced -- it was paid for, then cancelled --
+ * is credited, never deleted, one credit note per invoice.
  */
 export const onBookingCancelled = guard('onBookingCancelled', async (booking, reason) => {
-  const invoice = await TaxInvoice.findOne({
+  const issued = await TaxInvoice.find({
     booking: booking._id,
     documentType: 'INVOICE',
     status: 'ISSUED',
   });
-  if (!invoice) return;
 
-  const creditNote = await taxInvoiceService.issueCreditNote({
-    invoiceId: invoice._id,
-    reason: reason || 'Booking cancelled',
-  });
-  await push('credit note', () => invoices.pushDocument(creditNote));
+  for (const invoice of issued) {
+    try {
+      const creditNote = await taxInvoiceService.issueCreditNote({
+        invoiceId: invoice._id,
+        reason: reason || 'Booking cancelled',
+      });
+      await push('credit note', () => invoices.pushDocument(creditNote));
+    } catch (error) {
+      logger.error(`Credit note for ${invoice.invoiceNumber} not issued: ${error.message}`);
+    }
+  }
 });
 
 export const onDepositRefunded = guard('onDepositRefunded', async ({ booking, amount, date, reason, mode }) => {

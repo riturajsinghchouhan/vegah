@@ -52,7 +52,20 @@ const recordFor = async (entity, localId, localModel) => {
 };
 
 /**
- * Applies a payment against the booking's tax invoice.
+ * The invoice a payment paid for: its own for an extension, the rental's for
+ * everything else. A rental invoice from before invoices were split has no
+ * `part`, and is the rental's all the same.
+ */
+const invoiceForPayment = (payment) => TaxInvoice.findOne({
+  booking: payment.booking,
+  documentType: 'INVOICE',
+  ...(payment.purpose === 'EXTENSION'
+    ? { part: 'EXTENSION', payment: payment._id }
+    : { part: { $in: ['BASE', null] } }),
+});
+
+/**
+ * Applies a payment against the tax invoice it paid for.
  *
  * The invoice must already be in Zoho, so it is pushed first if needed -- a
  * payment that applied to nothing would sit as an unallocated credit and the
@@ -71,9 +84,9 @@ export const pushPayment = async (paymentOrId, { force = false } = {}) => {
   const config = await getConfig();
   assertReadyFor(config, 'PAYMENT');
 
-  const taxInvoice = await TaxInvoice.findOne({ booking: payment.booking, documentType: 'INVOICE' });
+  const taxInvoice = await invoiceForPayment(payment);
   if (!taxInvoice) {
-    throw new BadRequestError('The booking has no tax invoice yet, so the payment cannot be applied');
+    throw new BadRequestError('The payment has no tax invoice yet, so it cannot be applied');
   }
 
   record.attempts += 1;
@@ -86,9 +99,17 @@ export const pushPayment = async (paymentOrId, { force = false } = {}) => {
     const accountId = depositAccountFor(payment.method, config);
     if (!accountId) throw new BadRequestError(`No Zoho account mapped for payment method ${payment.method}`);
 
+    // The rental payment carries the security deposit too, and that part is
+    // already in Zoho as an advance (pushDeposit). Sending it again here
+    // would count the same money twice.
+    const deposit = payment.purpose === 'EXTENSION'
+      ? 0
+      : round((await Booking.findById(payment.booking).select('securityDeposit'))?.securityDeposit);
+    const amount = round(Math.max(0, round(payment.amount) - deposit));
+    if (amount <= 0) throw new BadRequestError('Nothing left to apply once the deposit is taken off');
+
     // Zoho rejects an application larger than the invoice balance, and a
     // booking can be paid in instalments, so never apply more than is due.
-    const amount = round(payment.amount);
     const applied = Math.min(amount, round(taxInvoice.totalAmount));
 
     const payload = {
@@ -248,6 +269,26 @@ export const pushPendingPayments = async ({ limit = 50 } = {}) => {
   }).sort({ paidAt: 1 }).limit(limit);
 
   const result = { attempted: payments.length, synced: 0, failed: 0, errors: [] };
+
+  // Deposits still held for an invoiced rental go first, so the rental
+  // payments below -- which leave the deposit out -- add up. One already
+  // returned is not sent: it would sit in Zoho as an advance nobody owes.
+  // localId is a string, so the synced set is filtered here rather than in
+  // the query, where it would never match an ObjectId.
+  const syncedDeposits = new Set(await ZohoSync.find({ entity: 'DEPOSIT', status: 'SYNCED' }).distinct('localId'));
+  const held = await Booking.find({
+    _id: { $in: invoicedBookings.filter((id) => !syncedDeposits.has(String(id))) },
+    depositStatus: 'COLLECTED',
+    securityDeposit: { $gt: 0 },
+  }).limit(limit);
+  for (const booking of held) {
+    try {
+      await pushDeposit(booking);
+    } catch (error) {
+      result.errors.push({ bookingId: booking.bookingId, message: `deposit: ${error.message}` });
+    }
+  }
+
   for (const payment of payments) {
     try {
       await pushPayment(payment);
