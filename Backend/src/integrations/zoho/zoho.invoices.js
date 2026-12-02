@@ -136,6 +136,8 @@ export const alignInvoiceTotal = async (document) => {
     invoice_number: invoice.invoice_number,
     adjustment: round((Number(invoice.adjustment) || 0) + gap),
     adjustment_description: 'Round off',
+    // Zoho refuses to edit a sent invoice without one (error 110701).
+    reason: 'Round off to match the amount collected',
   };
 
   const data = await client.put(`/invoices/${record.zohoId}`, payload, { ignore_auto_number_generation: true });
