@@ -94,6 +94,9 @@ export const pushPayment = async (paymentOrId, { force = false } = {}) => {
 
   try {
     const zohoInvoiceId = await invoices.pushDocument(taxInvoice);
+    // Zoho's total can be paise off ours (see alignInvoiceTotal), and a
+    // payment larger than its balance is rejected outright.
+    const zohoInvoice = await invoices.alignInvoiceTotal(taxInvoice);
     const customerId = await customers.customerIdFor(taxInvoice.user);
 
     const accountId = depositAccountFor(payment.method, config);
@@ -110,7 +113,8 @@ export const pushPayment = async (paymentOrId, { force = false } = {}) => {
 
     // Zoho rejects an application larger than the invoice balance, and a
     // booking can be paid in instalments, so never apply more than is due.
-    const applied = Math.min(amount, round(taxInvoice.totalAmount));
+    const applied = Math.min(amount, round(zohoInvoice.balance));
+    if (applied <= 0) throw new BadRequestError(`Zoho invoice ${zohoInvoice.invoice_number} is already paid`);
 
     const payload = {
       customer_id: customerId,

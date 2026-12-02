@@ -23,6 +23,18 @@ export const adminService = {
     const res = await adminApi.get('/admin/dashboard/charts', { params });
     return res.data.data;
   },
+
+  // --- Battery swap monitor ---
+  // params: period (daily|weekly|monthly), from/to (YYYY-MM-DD, IST),
+  // userId, bookingId, search, page, limit
+  async getSwapActivity(params = {}) {
+    const res = await adminApi.get('/admin/swaps', { params });
+    return res.data.data;
+  },
+  async getBookingSwaps(bookingId) {
+    const res = await adminApi.get(`/admin/swaps/booking/${bookingId}`);
+    return res.data.data;
+  },
   async getInventorySummary() {
     const res = await adminApi.get('/admin/inventory/summary');
     return res.data.data;

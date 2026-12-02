@@ -5,6 +5,7 @@ import authorize from '../../middleware/authorize.js';
 import { sendSuccess } from '../../utils/response.js';
 import * as adminController from './admin.controller.js';
 import * as dashboardService from './dashboard.service.js';
+import * as swapsService from './swaps.service.js';
 
 const router = express.Router();
 
@@ -39,6 +40,27 @@ router.get('/dashboard/charts', async (req, res, next) => {
 
 // Reports Analytics
 router.get('/reports/analytics', adminController.getReportsAnalytics);
+
+// Battery swap monitor — totals, a daily/weekly/monthly series, per-rider
+// counts and the swap list, over a date range
+router.get('/swaps', async (req, res, next) => {
+  try {
+    const activity = await swapsService.getSwapActivity(req.query);
+    sendSuccess(res, 200, 'Swap activity fetched successfully', activity);
+  } catch (error) {
+    next(error);
+  }
+});
+
+// Every swap on one booking, for the booking detail view
+router.get('/swaps/booking/:bookingId', async (req, res, next) => {
+  try {
+    const swaps = await swapsService.getBookingSwaps(req.params.bookingId);
+    sendSuccess(res, 200, 'Booking swaps fetched successfully', swaps);
+  } catch (error) {
+    next(error);
+  }
+});
 
 // Example Admin Profile
 router.get('/profile', (req, res) => {

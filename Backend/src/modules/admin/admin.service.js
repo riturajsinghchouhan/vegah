@@ -122,6 +122,75 @@ const spanToColumns = (columns, start, end) => {
   return { startDay: startIndex, endDay: Math.max(startIndex, endIndex) };
 };
 
+/**
+ * Lays one vehicle's bookings out in lanes, one lane per physical unit.
+ *
+ * A vehicle here is a model with `totalStock` units, so several bookings run
+ * on it at once. Drawn on a single row they sat on top of each other and only
+ * the last one was visible. A picked-up booking carries the plate it was
+ * handed, which is its lane; one not yet picked up has no unit, so it takes
+ * the first "awaiting pickup" lane that is free for its dates.
+ *
+ * Two bookings on the same plate at the same time is a real clash -- one
+ * scooter cannot be with two riders -- so the second is marked as a conflict
+ * and moved to a lane of its own rather than hidden behind the first.
+ */
+const assignLanes = (events) => {
+  const lanes = [];
+  const overlaps = (a, b) => a.startMs < b.endMs && b.startMs < a.endMs;
+  const fits = (lane, evt) => !lane.events.some((other) => overlaps(other, evt));
+
+  const sorted = [...events].sort((a, b) => a.startMs - b.startMs);
+  for (const evt of sorted) {
+    if (evt.plate) {
+      const own = lanes.find((lane) => lane.plate === evt.plate && !lane.isClash);
+      if (!own) {
+        lanes.push({ key: `plate-${evt.plate}`, plate: evt.plate, label: evt.plate, isClash: false, events: [evt] });
+        continue;
+      }
+      if (fits(own, evt)) {
+        own.events.push(evt);
+        continue;
+      }
+      // Same plate, same time.
+      evt.conflict = true;
+      own.events.filter((other) => overlaps(other, evt)).forEach((other) => { other.conflict = true; });
+      lanes.push({ key: `clash-${evt.plate}-${evt.id}`, plate: evt.plate, label: `${evt.plate} (clash)`, isClash: true, events: [evt] });
+      continue;
+    }
+
+    const free = lanes.find((lane) => !lane.plate && fits(lane, evt));
+    if (free) {
+      free.events.push(evt);
+    } else {
+      const n = lanes.filter((lane) => !lane.plate).length + 1;
+      lanes.push({ key: `pending-${n}`, plate: null, label: 'Awaiting pickup', isClash: false, events: [evt] });
+    }
+  }
+
+  // Units by plate, clashes beside their plate, unassigned ones last.
+  lanes.sort((a, b) => {
+    if (!a.plate !== !b.plate) return a.plate ? -1 : 1;
+    return String(a.plate || a.key).localeCompare(String(b.plate || b.key), undefined, { numeric: true });
+  });
+  lanes.forEach((lane, index) => { lane.events.forEach((evt) => { evt.lane = index; }); });
+  return lanes;
+};
+
+/** The most bookings running on a vehicle at any one instant. */
+const peakConcurrency = (events) => {
+  const points = events.flatMap((evt) => [[evt.startMs, 1], [evt.endMs, -1]]);
+  // An end and a start at the same instant do not overlap.
+  points.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  let current = 0;
+  let peak = 0;
+  for (const [, delta] of points) {
+    current += delta;
+    peak = Math.max(peak, current);
+  }
+  return peak;
+};
+
 export const getFleetTimeline = async (query = {}) => {
   const view = VIEW_MODES.includes(String(query.view || '').toLowerCase())
     ? String(query.view).toLowerCase()
@@ -146,13 +215,18 @@ export const getFleetTimeline = async (query = {}) => {
   }).populate('user', 'fullName phone email');
 
   // In the Day view the bars carry clock times; the wider views carry dates.
-  const eventTimeLabel = (start, end) => (
-    view === 'day'
-      ? `${start.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })} - ${end.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })}`
-      : `${shortDate(start)} - ${shortDate(end)}`
-  );
+  // A booking that runs over more than one day keeps its dates in the Day view
+  // too, or "10:00 - 14:40" would read as a few hours on the day shown.
+  const clock = (date) => date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  const eventTimeLabel = (start, end) => {
+    if (view !== 'day') return `${shortDate(start)} - ${shortDate(end)}`;
+    if (toIsoDate(start) === toIsoDate(end)) return `${clock(start)} - ${clock(end)}`;
+    return `${shortDate(start)} ${clock(start)} - ${shortDate(end)} ${clock(end)}`;
+  };
 
   const maintenanceTime = view === 'day' ? 'All day' : view === 'month' ? 'Full month' : 'Full Week';
+
+  let conflictCount = 0;
 
   // Map events to vehicles
   const vehicleTimeline = vehicles.map((v, index) => {
@@ -161,7 +235,8 @@ export const getFleetTimeline = async (query = {}) => {
 
     vBookings.forEach(b => {
       const bStart = new Date(b.startDate);
-      const bEnd = new Date(b.endDate);
+      // A completed booking ended when it came back, not when it was due.
+      const bEnd = new Date(b.status === 'COMPLETED' && b.actualReturnAt ? b.actualReturnAt : b.endDate);
 
       const span = spanToColumns(columns, bStart, bEnd);
       if (!span) return;
@@ -171,12 +246,29 @@ export const getFleetTimeline = async (query = {}) => {
         type: 'booked',
         startDay: span.startDay,
         endDay: span.endDay,
+        // The bar runs on past the visible range on this side.
+        startsBefore: bStart < rangeStart,
+        endsAfter: bEnd > rangeEnd,
+        bookingId: b.bookingId || null,
+        plate: b.assignedPlateNumber || null,
         user: b.user?.fullName || 'Customer',
         phone: b.user?.phone || '',
         time: eventTimeLabel(bStart, bEnd),
+        start: bStart.toISOString(),
+        end: bEnd.toISOString(),
         status: b.status,
+        conflict: false,
+        startMs: bStart.getTime(),
+        endMs: bEnd.getTime(),
       });
     });
+
+    const lanes = assignLanes(events);
+    const totalStock = Math.max(Number(v.totalStock ?? 1), 0);
+    // More bookings at once than there are units is a clash too, even if
+    // every one of them has its own plate.
+    const overbooked = peakConcurrency(events) > totalStock;
+    conflictCount += events.filter((evt) => evt.conflict).length + (overbooked ? 1 : 0);
 
     if (v.status === 'MAINTENANCE' && events.length === 0) {
       events.push({
@@ -184,9 +276,11 @@ export const getFleetTimeline = async (query = {}) => {
         type: 'maintenance',
         startDay: 0,
         endDay: columns.length - 1,
+        lane: 0,
         text: 'Scheduled Maintenance',
         time: maintenanceTime,
       });
+      lanes.push({ key: 'maintenance', plate: null, label: 'All units', isClash: false, events: [] });
     }
 
     return {
@@ -196,14 +290,20 @@ export const getFleetTimeline = async (query = {}) => {
       category: v.category?.name || 'Scooter',
       zone: v.zone?.name || 'N/A',
       status: v.status,
+      totalStock,
+      availableStock: Math.max(Number(v.availableStock ?? 0), 0),
+      overbooked,
       image: v.images?.[0]?.url || (index % 2 === 0 ? '/assets/category/dfafa.png' : '/assets/category/image.png'),
-      events,
+      lanes: lanes.map(({ key, plate, label, isClash }) => ({ key, plate, label, isClash })),
+      events: events.map(({ startMs, endMs, ...evt }) => evt),
     };
   });
 
-  const availableCount = vehicles.filter(v => v.status === 'AVAILABLE').length;
-  const bookedCount = vehicles.filter(v => v.status === 'BOOKED' || v.status === 'RESERVED').length;
-  const maintenanceCount = vehicles.filter(v => v.status === 'MAINTENANCE').length;
+  // Counted in units, not models: one model row stands for every unit of it.
+  const sumStock = (list, field) => list.reduce((sum, v) => sum + Math.max(Number(v[field] ?? 0), 0), 0);
+  const totalUnits = sumStock(vehicles, 'totalStock');
+  const maintenanceUnits = sumStock(vehicles.filter((v) => v.status === 'MAINTENANCE'), 'totalStock');
+  const availableUnits = sumStock(vehicles.filter((v) => v.status !== 'MAINTENANCE'), 'availableStock');
 
   const publicColumns = columns.map(c => ({ day: c.day, date: c.date, isoDate: c.isoDate }));
 
@@ -217,11 +317,12 @@ export const getFleetTimeline = async (query = {}) => {
     rangeEnd: rangeEnd.toISOString(),
     scooties: vehicleTimeline,
     metrics: {
-      totalFleet: vehicles.length,
-      availableCount,
-      bookedCount,
-      maintenanceCount,
-      conflictCount: 0,
+      totalFleet: totalUnits,
+      totalModels: vehicles.length,
+      availableCount: availableUnits,
+      bookedCount: Math.max(totalUnits - availableUnits - maintenanceUnits, 0),
+      maintenanceCount: maintenanceUnits,
+      conflictCount,
     }
   };
 };

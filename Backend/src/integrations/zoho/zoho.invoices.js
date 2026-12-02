@@ -88,6 +88,61 @@ const recordFor = async (entity, localId, localModel) => {
   return existing || new ZohoSync({ entity, localModel, localId });
 };
 
+const round = (n) => Math.round((Number(n) || 0) * 100) / 100;
+
+// Anything bigger than this is a real difference in what was billed, not
+// rounding, and is not papered over with an adjustment.
+const ROUND_OFF_LIMIT = 1;
+
+/**
+ * Makes the Zoho invoice total what the local invoice says, and returns the
+ * Zoho invoice.
+ *
+ * The two can differ by paise: a booking's tax is rounded to the rupee when it
+ * is priced (5% of 1670 is held as 84), while Zoho works the tax out per line
+ * to the paisa (83.50). The rider paid the rounded figure, so without this the
+ * payment is more than Zoho's balance and Zoho rejects it. The gap goes on the
+ * invoice as a "Round off" adjustment -- the tax lines stay exactly as Zoho
+ * computed them, which is what gets filed.
+ *
+ * Only an invoice nothing has been paid against yet is adjusted.
+ */
+export const alignInvoiceTotal = async (document) => {
+  const record = await ZohoSync.findOne({ entity: 'INVOICE', localId: String(document._id) });
+  if (!record?.zohoId) throw new BadRequestError(`Invoice ${document.invoiceNumber} is not in Zoho yet`);
+
+  const { invoice } = await client.get(`/invoices/${record.zohoId}`);
+  const gap = round(Number(document.totalAmount) - Number(invoice.total));
+  if (gap === 0) return invoice;
+
+  if (Math.abs(gap) >= ROUND_OFF_LIMIT) {
+    throw new BadRequestError(
+      `Zoho invoice ${invoice.invoice_number} totals ${invoice.total} but ${document.invoiceNumber} is ${document.totalAmount}; that is not rounding`
+    );
+  }
+  if (round(invoice.balance) !== round(invoice.total)) {
+    throw new BadRequestError(`Zoho invoice ${invoice.invoice_number} already has payments; not adjusting its total`);
+  }
+
+  // The payload it was created with, so the update changes nothing but the
+  // adjustment. Its own number is sent back so Zoho does not renumber it.
+  let base = record.payload;
+  if (!base) {
+    const config = await getConfig();
+    base = buildPayload(document, await customers.customerIdFor(document.user), config);
+  }
+  const payload = {
+    ...base,
+    invoice_number: invoice.invoice_number,
+    adjustment: round((Number(invoice.adjustment) || 0) + gap),
+    adjustment_description: 'Round off',
+  };
+
+  const data = await client.put(`/invoices/${record.zohoId}`, payload, { ignore_auto_number_generation: true });
+  logger.info(`Zoho invoice ${invoice.invoice_number} rounded by ${gap} to match ${document.invoiceNumber}`);
+  return data.invoice;
+};
+
 /**
  * Pushes one issued document to Zoho and returns its Zoho id.
  *
@@ -126,6 +181,18 @@ export const pushDocument = async (documentOrId, { force = false } = {}) => {
 
     record.zohoId = isCreditNote ? created.creditnote_id : created.invoice_id;
     record.zohoNumber = isCreditNote ? created.creditnote_number : created.invoice_number;
+    record.payload = payload;
+
+    // Rounded while it is still a draft, so the invoice is filed with the
+    // total the rider actually paid. A failure is retried by the payment push.
+    if (!isCreditNote && round(created.total) !== round(document.totalAmount)) {
+      try {
+        await record.save();
+        await alignInvoiceTotal(document);
+      } catch (error) {
+        logger.warn(`Zoho ${entity} ${record.zohoNumber} not rounded to the local total: ${error.message}`);
+      }
+    }
 
     // Zoho creates both as drafts. Moving to sent/open is what makes the
     // document count towards GSTR-1; no email is sent by this call.

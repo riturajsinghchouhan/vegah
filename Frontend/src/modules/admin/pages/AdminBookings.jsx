@@ -10,6 +10,7 @@ import { adminService } from '../services/adminService';
 import RiderLocationMapModal from '../components/RiderLocationMapModal';
 import EditBookingModal from '../components/EditBookingModal';
 import ExtensionRequestsPanel from '../components/ExtensionRequestsPanel';
+import SwapMonitorPanel, { BookingSwapsSection } from '../components/SwapMonitorPanel';
 import { initSocket } from '@/services/socketService';
 import { requestNotificationPermission, onForegroundMessage } from '@/config/firebase';
 
@@ -62,7 +63,7 @@ export default function AdminBookings() {
   const statusParam = searchParams.get('status');
   
   // `late` stays a sub-view of Live Rentals; `overdue` is the tab of its own.
-  const activeTab = ['live', 'late', 'returns', 'extensions'].includes(ops) ? 'live' : ops === 'pickups' ? 'pickups' : ops === 'cancelled' ? 'cancelled' : ops === 'cod' ? 'cod' : ops === 'overdue' ? 'overdue' : 'all';
+  const activeTab = ['live', 'late', 'returns', 'extensions', 'swaps'].includes(ops) ? 'live' : ops === 'pickups' ? 'pickups' : ops === 'cancelled' ? 'cancelled' : ops === 'cod' ? 'cod' : ops === 'overdue' ? 'overdue' : 'all';
 
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -1212,11 +1213,26 @@ function LiveRentalsTable({ allBookings, ops, onSelectOps, onConfirmReturn, onRe
         >
           Extensions ({rawLive.filter(b => b.status === 'ACTIVE' || b.status === 'OVERDUE' || b.statusHistory?.some(h => h.note?.includes('Extend') || h.status === 'EXTENDED')).length})
         </button>
+        <button
+          onClick={() => onSelectOps?.('swaps')}
+          className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
+            ops === 'swaps'
+              ? 'bg-teal-600 text-white shadow-sm'
+              : 'bg-white text-gray-600 hover:bg-gray-100 border border-gray-200'
+          }`}
+        >
+          <BatteryCharging size={14} />
+          Monitor Swaps
+        </button>
       </div>
       )}
 
       {ops === 'extensions' && <ExtensionRequestsPanel onDecided={onDataChanged} />}
 
+      {ops === 'swaps' ? (
+        <SwapMonitorPanel />
+      ) : (
+      <>
       <div className="bg-white p-2 rounded-xl border border-gray-100 shadow-sm flex items-center px-4">
         <Search className="text-gray-400 mr-3" size={20} />
         <input 
@@ -1404,6 +1420,8 @@ function LiveRentalsTable({ allBookings, ops, onSelectOps, onConfirmReturn, onRe
           </tbody>
         </table>
       </div>
+      </>
+      )}
 
       <Modal 
         isOpen={!!selectedRental} 
@@ -1442,6 +1460,8 @@ function LiveRentalsTable({ allBookings, ops, onSelectOps, onConfirmReturn, onRe
               <div><strong className="text-gray-900 block">Amount</strong> <span className="text-lg font-bold">{selectedRental.financials.amount}</span></div>
               <div className="text-right"><strong className="text-gray-900 block">Deposit</strong> {selectedRental.financials.deposit}</div>
             </div>
+
+            <BookingSwapsSection bookingId={selectedRental.raw?._id || selectedRental.raw?.id} />
 
             {selectedRental.raw?.kycDocuments && (selectedRental.raw.kycDocuments.aadharFile || selectedRental.raw.kycDocuments.licenseFile || selectedRental.raw.kycDocuments.userPhotoFile) && (
               <div className="bg-white p-4 rounded-xl border border-gray-200 shadow-sm">
