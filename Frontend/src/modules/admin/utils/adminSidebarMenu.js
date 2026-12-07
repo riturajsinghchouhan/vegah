@@ -204,41 +204,42 @@ export const adminSidebarMenu = [
         path: "/admin/accounting",
         permissionKey: "reports",
         items: [
-          {
-            type: "link",
-            label: "Overview",
-            path: "/admin/accounting",
-          },
-          {
-            type: "link",
-            label: "Balance",
-            path: "/admin/accounting/balance",
-          },
-          {
-            type: "link",
-            label: "Balance Sheet",
-            path: "/admin/accounting/balance-sheet",
-          },
-          {
-            type: "link",
-            label: "Profit & Loss",
-            path: "/admin/accounting/profit-loss",
-          },
-          {
-            type: "link",
-            label: "Revenue",
-            path: "/admin/accounting/revenue",
-          },
-          {
-            type: "link",
-            label: "Ledger",
-            path: "/admin/accounting/ledger",
-          },
-          {
-            type: "link",
-            label: "GST Documents",
-            path: "/admin/accounting/gst",
-          },
+          // Hidden for now - re-enable by uncommenting.
+          // {
+          //   type: "link",
+          //   label: "Overview",
+          //   path: "/admin/accounting",
+          // },
+          // {
+          //   type: "link",
+          //   label: "Balance",
+          //   path: "/admin/accounting/balance",
+          // },
+          // {
+          //   type: "link",
+          //   label: "Balance Sheet",
+          //   path: "/admin/accounting/balance-sheet",
+          // },
+          // {
+          //   type: "link",
+          //   label: "Profit & Loss",
+          //   path: "/admin/accounting/profit-loss",
+          // },
+          // {
+          //   type: "link",
+          //   label: "Revenue",
+          //   path: "/admin/accounting/revenue",
+          // },
+          // {
+          //   type: "link",
+          //   label: "Ledger",
+          //   path: "/admin/accounting/ledger",
+          // },
+          // {
+          //   type: "link",
+          //   label: "GST Documents",
+          //   path: "/admin/accounting/gst",
+          // },
           {
             type: "link",
             label: "Zoho Books",

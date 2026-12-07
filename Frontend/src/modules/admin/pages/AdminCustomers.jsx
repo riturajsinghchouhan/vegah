@@ -64,6 +64,7 @@ export default function AdminCustomers() {
         totalBookings: u.stats?.totalBookings || 0,
         activeRental: u.stats?.activeBookings > 0,
         totalSpent: `₹ ${u.stats?.totalSpent || 0}`,
+        securityDeposit: `₹ ${u.stats?.totalDeposit || 0}`,
         walletBalance: `₹ ${u.walletBalance || 0}`,
         regDate: u.createdAt ? new Date(u.createdAt).toLocaleDateString() : '-',
         status: u.isBlocked ? 'Blocked' : 'Active',
@@ -138,6 +139,7 @@ export default function AdminCustomers() {
                 <th className="px-6 py-4">Contact</th>
                 <th className="px-6 py-4">Bookings</th>
                 <th className="px-6 py-4">Total Spent</th>
+                <th className="px-6 py-4">Security Deposit</th>
                 <th className="px-6 py-4">Wallet</th>
                 <th className="px-6 py-4">Reg. Date</th>
                 <th className="px-6 py-4">Status</th>
@@ -182,6 +184,11 @@ export default function AdminCustomers() {
                   {/* Total Spent Col */}
                   <td className="px-6 py-4 font-semibold text-gray-900 text-sm">
                     {customer.totalSpent}
+                  </td>
+
+                  {/* Security Deposit Col */}
+                  <td className="px-6 py-4 font-semibold text-amber-600 text-sm">
+                    {customer.securityDeposit}
                   </td>
 
                   {/* Wallet Col */}
@@ -250,7 +257,7 @@ export default function AdminCustomers() {
               
               {customers.length === 0 && (
                 <tr>
-                  <td colSpan="8" className="px-6 py-12 text-center text-gray-500">
+                  <td colSpan="9" className="px-6 py-12 text-center text-gray-500">
                     No customers found.
                   </td>
                 </tr>

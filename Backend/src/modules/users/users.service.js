@@ -2,6 +2,11 @@ import User from '../../models/User.js';
 import { NotFoundError, BadRequestError } from '../../utils/errors.js';
 import { HELD_BOOKING_STATUSES } from '../bookings/bookings.constants.js';
 
+const DEPOSIT_EXPR = { $ifNull: ['$securityDeposit', 0] };
+const SPENT_EXPR = {
+  $max: [0, { $subtract: [{ $ifNull: ['$totalAmount', 0] }, DEPOSIT_EXPR] }],
+};
+
 export const listUsers = async (query) => {
   const { page = 1, limit = 20, isVerified, isBlocked, search } = query;
   
@@ -38,7 +43,10 @@ export const listUsers = async (query) => {
       { $group: {
           _id: '$user',
           totalBookings: { $sum: 1 },
-          totalSpent: { $sum: '$totalAmount' },
+          // `totalAmount` includes the refundable security deposit, so it is
+          // split out: spent is the rental charge, deposit is reported apart.
+          totalSpent: { $sum: SPENT_EXPR },
+          totalDeposit: { $sum: DEPOSIT_EXPR },
           // Same definition the customer detail screen uses: a rental still out
           // past its deadline (or dropped and awaiting verification) is held
           // just as much as one running on time, so the list cannot call it
@@ -59,6 +67,7 @@ export const listUsers = async (query) => {
     stats: {
       totalBookings: bookingMap[u._id]?.totalBookings || 0,
       totalSpent: bookingMap[u._id]?.totalSpent || 0,
+      totalDeposit: bookingMap[u._id]?.totalDeposit || 0,
       activeBookings: bookingMap[u._id]?.activeBookings || 0,
     }
   }));
@@ -102,7 +111,8 @@ export const getUserById = async (id) => {
       { $group: {
           _id: null,
           totalBookings: { $sum: 1 },
-          totalSpent: { $sum: '$totalAmount' },
+          totalSpent: { $sum: SPENT_EXPR },
+          totalDeposit: { $sum: DEPOSIT_EXPR },
           activeBookings: {
             $sum: { $cond: [{ $in: ['$status', activeStatuses] }, 1, 0] }
           }
@@ -128,6 +138,7 @@ export const getUserById = async (id) => {
     stats: {
       totalBookings: bookingStats[0]?.totalBookings || 0,
       totalSpent: bookingStats[0]?.totalSpent || 0,
+      totalDeposit: bookingStats[0]?.totalDeposit || 0,
       activeBookings: bookingStats[0]?.activeBookings || 0,
     },
     activeBooking: activeBooking || null,
