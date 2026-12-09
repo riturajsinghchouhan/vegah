@@ -186,7 +186,7 @@ export default function AdminCoupons() {
            </div>
           <button 
             onClick={openCreate}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors shadow-sm"
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-[#143d27] transition-colors shadow-sm"
           >
             <Plus className="w-4 h-4" />
             Add Coupon
@@ -262,7 +262,7 @@ export default function AdminCoupons() {
                             </button>
                             <button 
                               onClick={() => openEdit(coupon)}
-                              className="p-1.5 text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                              className="p-1.5 text-blue-600 hover:bg-gray-100 rounded-lg transition-colors"
                               title="Edit"
                             >
                               <Pencil className="w-4 h-4" />
@@ -434,7 +434,7 @@ export default function AdminCoupons() {
                 <button 
                   type="submit" 
                   disabled={submitting}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 flex items-center disabled:opacity-60"
+                  className="px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-[#143d27] flex items-center disabled:opacity-60"
                 >
                   {submitting && <Loader2 className="w-4 h-4 animate-spin mr-1.5" />}
                   {editingId ? "Update Coupon" : "Save Coupon"}

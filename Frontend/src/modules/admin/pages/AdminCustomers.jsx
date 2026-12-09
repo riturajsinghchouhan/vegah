@@ -150,7 +150,7 @@ export default function AdminCustomers() {
               {customers.map((customer) => (
                 <tr 
                   key={customer.id} 
-                  className="hover:bg-blue-50/30 transition-colors"
+                  className="hover:bg-gray-100/30 transition-colors"
                 >
                   {/* Customer Col */}
                   <td className="px-6 py-4">

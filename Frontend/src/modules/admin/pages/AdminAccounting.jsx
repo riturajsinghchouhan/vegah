@@ -354,7 +354,7 @@ export default function AdminAccounting() {
 
           <button
             onClick={openCreate}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors shadow-sm"
+            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-[#143d27] transition-colors shadow-sm"
           >
             <Plus className="w-4 h-4" />
             Add Expense
@@ -537,7 +537,7 @@ export default function AdminAccounting() {
                       <div className="flex items-center justify-end gap-1">
                         <button
                           onClick={() => openEdit(exp)}
-                          className="p-2 rounded-lg text-gray-500 hover:text-blue-600 hover:bg-blue-50"
+                          className="p-2 rounded-lg text-gray-500 hover:text-[#143d27] hover:bg-gray-100"
                           title="Edit"
                         >
                           <Pencil className="w-4 h-4" />
@@ -742,7 +742,7 @@ export default function AdminAccounting() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 disabled:opacity-60"
+                  className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-[#143d27] disabled:opacity-60"
                 >
                   {saving && <Loader2 className="w-4 h-4 animate-spin" />}
                   {editingId ? "Save Changes" : "Add Expense"}

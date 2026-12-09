@@ -235,7 +235,7 @@ export default function AdminTaxBilling() {
           </button>
           <button
             onClick={openCreate}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition shadow-sm"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-[#143d27] transition shadow-sm"
           >
             <Plus className="w-4 h-4" /> Create Invoice
           </button>
@@ -336,7 +336,7 @@ export default function AdminTaxBilling() {
                 <button 
                   type="submit"
                   disabled={saving}
-                  className="w-full flex justify-center items-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors shadow-sm disabled:opacity-50"
+                  className="w-full flex justify-center items-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-[#143d27] transition-colors shadow-sm disabled:opacity-50"
                 >
                   {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                   Save Settings & Update Users
@@ -438,7 +438,7 @@ export default function AdminTaxBilling() {
                               <button
                                 onClick={() => setSelectedInvoice(inv)}
                                 title="View and Print Invoice"
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition-colors"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-blue-600 bg-blue-50 hover:bg-gray-100 rounded-lg transition-colors"
                               >
                                 <Eye className="w-3.5 h-3.5" /> View
                               </button>
@@ -576,7 +576,7 @@ export default function AdminTaxBilling() {
               <button
                 type="submit"
                 disabled={creating}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-[#143d27] disabled:opacity-50"
               >
                 {creating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
                 Create Invoice
@@ -642,7 +642,7 @@ export default function AdminTaxBilling() {
                             <div className="inline-flex items-center gap-1.5">
                               <button
                                 onClick={() => setSelectedInvoice(inv)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-blue-600 bg-blue-50 hover:bg-gray-100 rounded-lg"
                               >
                                 <Eye className="w-3.5 h-3.5" /> View
                               </button>
@@ -686,7 +686,7 @@ export default function AdminTaxBilling() {
                 <button
                   onClick={() => handleDownloadInvoice(selectedInvoice)}
                   disabled={downloadingId === selectedInvoice.id}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-blue-600 rounded-lg hover:bg-blue-700 transition shadow-sm disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-white bg-blue-600 rounded-lg hover:bg-[#143d27] transition shadow-sm disabled:opacity-50"
                 >
                   {downloadingId === selectedInvoice.id ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />

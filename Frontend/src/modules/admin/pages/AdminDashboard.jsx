@@ -201,7 +201,7 @@ export default function AdminDashboard() {
             <h3 className="text-lg font-semibold text-gray-800">Recent Bookings</h3>
             <button
               onClick={() => navigate("/admin/bookings")}
-              className="text-sm text-blue-600 font-medium hover:text-blue-700 transition-colors"
+              className="text-sm text-blue-600 font-medium hover:text-[#143d27] transition-colors"
             >
               View All
             </button>
@@ -251,7 +251,7 @@ export default function AdminDashboard() {
             <h3 className="text-lg font-semibold text-gray-800">Recent Users</h3>
             <button
               onClick={() => navigate("/admin/customers")}
-              className="text-sm text-blue-600 font-medium hover:text-blue-700 transition-colors"
+              className="text-sm text-blue-600 font-medium hover:text-[#143d27] transition-colors"
             >
               View All
             </button>

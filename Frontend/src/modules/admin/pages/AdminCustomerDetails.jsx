@@ -243,7 +243,7 @@ export default function AdminCustomerDetails({ customerIdProp, asModal, onDelete
                       type="button"
                       disabled={images.length === 0}
                       onClick={() => setPreview({ title, images, index: 0 })}
-                      className="w-full py-2 bg-blue-50 text-blue-600 text-xs font-bold text-center rounded border border-blue-100 hover:bg-blue-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="w-full py-2 bg-blue-50 text-blue-600 text-xs font-bold text-center rounded border border-blue-100 hover:bg-gray-100 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                       View {label}{images.length > 1 ? ` (${images.length})` : ''}
                     </button>

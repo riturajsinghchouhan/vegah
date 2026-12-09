@@ -150,7 +150,7 @@ export default function RiderLocationMapModal({ rental, location, status, notice
             <button
               onClick={onRefresh}
               disabled={waiting}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 rounded-lg hover:bg-blue-700 disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 rounded-lg hover:bg-[#143d27] disabled:opacity-60"
             >
               <RefreshCw size={13} className={waiting ? 'animate-spin' : ''} /> {waiting ? 'Requesting…' : 'Refresh Location'}
             </button>

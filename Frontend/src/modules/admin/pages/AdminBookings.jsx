@@ -479,7 +479,7 @@ export default function AdminBookings() {
           </div>
           <button 
             onClick={() => setSearchParams({})}
-            className="text-xs bg-blue-200 hover:bg-blue-300 text-blue-900 px-3 py-1 rounded-lg font-bold transition"
+            className="text-xs bg-blue-200 hover:bg-gray-200 text-blue-900 px-3 py-1 rounded-lg font-bold transition"
           >
             Clear Filter
           </button>
@@ -724,7 +724,7 @@ export default function AdminBookings() {
               Cancel
             </Button>
             <Button
-              className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6"
+              className="bg-blue-600 hover:bg-[#143d27] text-white font-bold px-6"
               onClick={submitPickup}
             >
               Confirm & Start Trip
@@ -807,7 +807,7 @@ function AllBookingsTable({ allBookings, onApprove, onReject, onConfirmPickup, a
               const isLoadingThis = actionLoading === bId;
 
               return (
-                <tr key={item.id} className="hover:bg-blue-50/30 transition-colors divide-x divide-gray-200">
+                <tr key={item.id} className="hover:bg-gray-100/30 transition-colors divide-x divide-gray-200">
                   <td className="px-6 py-4">
                     <div className="font-bold text-gray-900 font-mono">{item.id}</div>
                     <div className="mt-1">
@@ -867,7 +867,7 @@ function AllBookingsTable({ allBookings, onApprove, onReject, onConfirmPickup, a
                       ) : isAwaitingHandover ? (
                         <button
                           title="Customer has collected the EV - start the trip timer"
-                          className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-md transition-all active:scale-95 disabled:opacity-50"
+                          className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-[#143d27] rounded-xl shadow-md transition-all active:scale-95 disabled:opacity-50"
                           onClick={() => onConfirmPickup(bId)}
                           disabled={isLoadingThis}
                         >
@@ -895,7 +895,7 @@ function AllBookingsTable({ allBookings, onApprove, onReject, onConfirmPickup, a
                       <button 
                         title="View Details" 
                         aria-label="View Details"
-                        className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                        className="p-2 text-gray-400 hover:text-[#143d27] hover:bg-gray-100 rounded-lg transition-colors"
                         onClick={() => openDetail(item, setSelectedBooking)}
                       >
                         <Eye size={18} />
@@ -1260,7 +1260,7 @@ function LiveRentalsTable({ allBookings, ops, onSelectOps, onConfirmReturn, onRe
           </thead>
           <tbody className="divide-y divide-gray-200">
             {searchFiltered.map((rental) => (
-              <tr key={rental.id} className="hover:bg-blue-50/30 transition-colors divide-x divide-gray-200">
+              <tr key={rental.id} className="hover:bg-gray-100/30 transition-colors divide-x divide-gray-200">
                 <td className="px-6 py-4">
                   <div className="font-bold text-gray-900 font-mono">{rental.id}</div>
                   <div className="mt-1">
@@ -1314,7 +1314,7 @@ function LiveRentalsTable({ allBookings, ops, onSelectOps, onConfirmReturn, onRe
                         <button
                           onClick={() => handleRequestLocation(bId)}
                           disabled={isLocating}
-                          className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition-all disabled:opacity-60"
+                          className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-gray-100 transition-all disabled:opacity-60"
                         >
                           <MapPin size={14} />
                           {isLocating ? 'Waiting for rider...' : loc ? 'Refresh Location' : 'Get Location'}
@@ -1392,7 +1392,7 @@ function LiveRentalsTable({ allBookings, ops, onSelectOps, onConfirmReturn, onRe
                     <button
                       title="View Details"
                       aria-label="View Details"
-                      className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                      className="p-2 text-gray-400 hover:text-[#143d27] hover:bg-gray-100 rounded-lg transition-colors"
                       onClick={() => openDetail(rental, setSelectedRental)}
                     >
                       <Eye size={18} />
@@ -1582,7 +1582,7 @@ function UpcomingPickupsTable({ allBookings, onApprove, onReject, onConfirmPicku
               const isLoadingThis = actionLoading === bId;
 
               return (
-                <tr key={pickup.id} className="hover:bg-blue-50/30 transition-colors divide-x divide-gray-200">
+                <tr key={pickup.id} className="hover:bg-gray-100/30 transition-colors divide-x divide-gray-200">
                   <td className="px-6 py-4">
                     <div className="font-bold text-gray-900 font-mono">{pickup.id}</div>
                     <div className="mt-1">
@@ -1636,7 +1636,7 @@ function UpcomingPickupsTable({ allBookings, onApprove, onReject, onConfirmPicku
                       ) : isAwaitingHandover ? (
                         <button
                           title="Customer has collected the EV - start the trip timer"
-                          className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-blue-700 rounded-xl shadow-md transition-all active:scale-95 disabled:opacity-50"
+                          className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-[#143d27] rounded-xl shadow-md transition-all active:scale-95 disabled:opacity-50"
                           onClick={() => onConfirmPickup(bId)}
                           disabled={isLoadingThis}
                         >
@@ -1660,7 +1660,7 @@ function UpcomingPickupsTable({ allBookings, onApprove, onReject, onConfirmPicku
                       <button 
                         title="View Details" 
                         aria-label="View Details"
-                        className="p-2 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                        className="p-2 text-gray-400 hover:text-[#143d27] hover:bg-gray-100 rounded-lg transition-colors"
                         onClick={() => openDetail(pickup, setSelectedPickup)}
                       >
                         <Eye size={18} />
@@ -1761,7 +1761,7 @@ function UpcomingPickupsTable({ allBookings, onApprove, onReject, onConfirmPicku
 
             {selectedPickup.raw.status === 'CONFIRMED' && (
               <Button 
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 text-base shadow-lg"
+                className="w-full bg-blue-600 hover:bg-[#143d27] text-white font-bold py-3 text-base shadow-lg"
                 onClick={() => {
                   onConfirmPickup(selectedPickup.raw._id || selectedPickup.raw.id);
                   setSelectedPickup(null);

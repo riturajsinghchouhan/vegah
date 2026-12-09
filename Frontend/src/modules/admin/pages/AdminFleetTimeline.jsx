@@ -429,7 +429,7 @@ export default function AdminFleetTimeline() {
                   {!isCollapsed && lanes.map((lane, laneIndex) => {
                     const laneEvents = scooty.events.filter((evt) => (evt.lane ?? 0) === laneIndex);
                     return (
-                      <div key={lane.key} className="flex border-t border-gray-100 bg-white hover:bg-indigo-50/20 transition-colors">
+                      <div key={lane.key} className="flex border-t border-gray-100 bg-white hover:bg-gray-100/20 transition-colors">
                         <div
                           className={`shrink-0 sticky left-0 z-20 bg-white border-r border-gray-200 pr-3 flex items-center gap-2 ${isNarrow ? "pl-4" : "pl-12"}`}
                           style={{ width: labelWidth, height: LANE_HEIGHT }}

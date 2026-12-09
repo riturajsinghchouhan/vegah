@@ -202,7 +202,7 @@ export default function AdminEVs() {
                 </button>
                 <button 
                   onClick={() => navigate(`/admin/evs/${scooty.id}`)}
-                  className="p-1.5 hover:bg-blue-100 text-blue-600 rounded-md transition-colors"
+                  className="p-1.5 hover:bg-gray-100 text-blue-600 rounded-md transition-colors"
                   title="Edit Vehicle & Stock"
                 >
                   <Edit3 size={16} strokeWidth={2.5} />

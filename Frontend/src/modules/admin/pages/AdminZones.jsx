@@ -162,7 +162,7 @@ export default function AdminZones() {
                 </div>
                 <div className="flex items-center gap-3 text-gray-400">
                   <button 
-                    className="hover:text-blue-600 transition-colors"
+                    className="hover:text-[#143d27] transition-colors"
                     onClick={() => setSelectedZone(zone)}
                     title="View Zone"
                   >
@@ -310,7 +310,7 @@ export default function AdminZones() {
                 <Button variant="outline" onClick={() => navigate(`/admin/zones/${selectedZone.id}`)}>
                   <Edit3 size={16} className="mr-2" /> Edit Zone
                 </Button>
-                <Button variant="primary" className="bg-blue-600 hover:bg-blue-700 border-none text-white shadow-sm" onClick={() => setSelectedZone(null)}>
+                <Button variant="primary" className="bg-blue-600 hover:bg-[#143d27] border-none text-white shadow-sm" onClick={() => setSelectedZone(null)}>
                   Close
                 </Button>
              </div>

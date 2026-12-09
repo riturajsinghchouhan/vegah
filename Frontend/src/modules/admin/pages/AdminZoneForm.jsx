@@ -617,7 +617,7 @@ export default function AdminZoneForm() {
             <button 
               type="submit" 
               disabled={saving || coordinates.length < MIN_POINTS || !formData.zoneName || !formData.country || isDrawing} 
-              className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-medium py-3 rounded-lg transition-colors mt-8 shadow-md"
+              className="w-full flex items-center justify-center gap-2 bg-blue-600 hover:bg-[#143d27] disabled:opacity-50 text-white font-medium py-3 rounded-lg transition-colors mt-8 shadow-md"
             >
               {saving ? (
                 <>

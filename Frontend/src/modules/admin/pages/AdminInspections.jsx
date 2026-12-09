@@ -98,7 +98,7 @@ export default function AdminInspections() {
             ) : inspections.map((inspection) => (
               <tr 
                 key={inspection._id || inspection.inspectionId} 
-                className="hover:bg-blue-50/30 transition-colors cursor-pointer"
+                className="hover:bg-gray-100/30 transition-colors cursor-pointer"
                 onClick={() => navigate(`/admin/inspections/${inspection.bookingId}`)}
               >
                 <td className="px-6 py-4 font-semibold text-gray-900">{inspection.inspectionId}</td>
@@ -112,7 +112,7 @@ export default function AdminInspections() {
                   {inspection.status === 'Needs Maintenance' && <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold bg-gray-100 text-gray-700"><Wrench size={14}/> Maintenance</span>}
                 </td>
                 <td className="px-6 py-4 text-right">
-                  <button className="text-gray-400 hover:text-blue-600 transition-colors">
+                  <button className="text-gray-400 hover:text-[#143d27] transition-colors">
                     <ChevronRight size={20} />
                   </button>
                 </td>

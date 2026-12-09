@@ -649,7 +649,7 @@ export default function AdminLedger() {
                         })
                       }
                       disabled={busy === "install"}
-                      className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 disabled:opacity-50"
+                      className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-[#143d27] disabled:opacity-50"
                     >
                       {busy === "install" && <Loader2 className="w-4 h-4 animate-spin" />}
                       Install chart of accounts
@@ -683,7 +683,7 @@ export default function AdminLedger() {
                       <button
                         onClick={() => setHandover((h) => ({ ...h, amount: String(pending.cashInHand) }))}
                         disabled={!pending.cashInHand}
-                        className="shrink-0 px-3 py-2 text-xs font-semibold text-blue-700 border border-blue-200 rounded-lg hover:bg-blue-50 disabled:opacity-40"
+                        className="shrink-0 px-3 py-2 text-xs font-semibold text-blue-700 border border-blue-200 rounded-lg hover:bg-gray-100 disabled:opacity-40"
                       >
                         All
                       </button>
@@ -717,7 +717,7 @@ export default function AdminLedger() {
                         })
                       }
                       disabled={busy === "handover" || !(Number(handover.amount) > 0)}
-                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 disabled:opacity-50"
+                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-[#143d27] disabled:opacity-50"
                     >
                       {busy === "handover" && <Loader2 className="w-4 h-4 animate-spin" />}
                       Record handover
@@ -744,7 +744,7 @@ export default function AdminLedger() {
                       <button
                         onClick={() => setSettlement((s) => ({ ...s, grossSettled: String(pending.awaitingSettlement) }))}
                         disabled={!pending.awaitingSettlement}
-                        className="shrink-0 px-3 py-2 text-xs font-semibold text-blue-700 border border-blue-200 rounded-lg hover:bg-blue-50 disabled:opacity-40"
+                        className="shrink-0 px-3 py-2 text-xs font-semibold text-blue-700 border border-blue-200 rounded-lg hover:bg-gray-100 disabled:opacity-40"
                       >
                         All
                       </button>
@@ -812,7 +812,7 @@ export default function AdminLedger() {
                         })
                       }
                       disabled={busy === "settle" || !(Number(settlement.grossSettled) > 0)}
-                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 disabled:opacity-50"
+                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-[#143d27] disabled:opacity-50"
                     >
                       {busy === "settle" && <Loader2 className="w-4 h-4 animate-spin" />}
                       Record settlement
@@ -1010,7 +1010,7 @@ export default function AdminLedger() {
                     <button
                       onClick={submitVoucher}
                       disabled={busy === "voucher" || !voucherTotals.balanced || !voucher.narration.trim()}
-                      className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-blue-700 disabled:opacity-50"
+                      className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-[#143d27] disabled:opacity-50"
                     >
                       {busy === "voucher" && <Loader2 className="w-4 h-4 animate-spin" />}
                       Post voucher

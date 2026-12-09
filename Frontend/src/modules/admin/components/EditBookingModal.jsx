@@ -210,7 +210,7 @@ export default function EditBookingModal({ booking, onClose, onSaved }) {
           <Button type="button" variant="outline" className="text-gray-600 bg-gray-50 border-gray-200" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          <Button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white font-bold px-6 flex items-center gap-2" disabled={saving}>
+          <Button type="submit" className="bg-blue-600 hover:bg-[#143d27] text-white font-bold px-6 flex items-center gap-2" disabled={saving}>
             {saving ? <Loader2 size={16} className="animate-spin" /> : <Save size={16} />}
             Save Changes
           </Button>

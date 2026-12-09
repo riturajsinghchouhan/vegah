@@ -28,7 +28,7 @@ export default function AdminLayout() {
 
           <div className="flex-1 flex justify-center px-4 sm:px-8">
             <div className="relative w-full max-w-md group">
-              <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 transition-colors group-hover:text-blue-500" />
+              <Search size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 transition-colors group-hover:text-[#143d27]" />
               <input
                 type="text"
                 placeholder="Search anything..."

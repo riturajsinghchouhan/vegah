@@ -54,7 +54,7 @@ export default function AdminProfile() {
                      </div>
                   </div>
                   {isEditing && (
-                    <button className="absolute bottom-0 right-0 p-1.5 bg-blue-600 text-white rounded-full shadow-sm hover:bg-blue-700 transition-colors">
+                    <button className="absolute bottom-0 right-0 p-1.5 bg-blue-600 text-white rounded-full shadow-sm hover:bg-[#143d27] transition-colors">
                       <Camera className="w-4 h-4" />
                     </button>
                   )}
@@ -99,7 +99,7 @@ export default function AdminProfile() {
               {!isEditing ? (
                 <button 
                   onClick={() => setIsEditing(true)}
-                  className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
+                  className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-blue-600 hover:bg-gray-100 rounded-lg transition-colors"
                 >
                   <Edit2 className="w-4 h-4" />
                   Edit Profile
@@ -115,7 +115,7 @@ export default function AdminProfile() {
                   </button>
                   <button 
                     onClick={handleSave}
-                    className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-white bg-blue-600 hover:bg-blue-700 rounded-lg transition-colors"
+                    className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-white bg-blue-600 hover:bg-[#143d27] rounded-lg transition-colors"
                   >
                     <Save className="w-4 h-4" />
                     Save

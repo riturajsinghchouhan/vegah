@@ -156,7 +156,7 @@ export default function AdminFinance() {
             Filters
           </button>
           
-          <button className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-blue-700 transition-colors shadow-sm">
+          <button className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-[#143d27] transition-colors shadow-sm">
             <Download className="w-4 h-4" />
             Export Report
           </button>
@@ -266,7 +266,7 @@ export default function AdminFinance() {
       <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm overflow-hidden">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-semibold text-gray-900">Recent Transactions</h3>
-          <button className="text-sm text-blue-600 font-medium hover:text-blue-700">View All</button>
+          <button className="text-sm text-blue-600 font-medium hover:text-[#143d27]">View All</button>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse min-w-[900px]">

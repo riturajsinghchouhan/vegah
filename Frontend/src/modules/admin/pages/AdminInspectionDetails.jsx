@@ -65,7 +65,7 @@ export default function AdminInspectionDetails() {
           <Button variant="outline" className="bg-white border-gray-300 text-gray-700 hover:bg-gray-50" onClick={() => navigate('/admin/inspections')}>
             <ArrowLeft size={16} className="mr-2" /> Back to Inspections
           </Button>
-          <Button variant="primary" className="bg-blue-600 hover:bg-blue-700 text-white border-none shadow-sm">
+          <Button variant="primary" className="bg-blue-600 hover:bg-[#143d27] text-white border-none shadow-sm">
             <Edit size={16} className="mr-2" /> Edit Inspection
           </Button>
         </div>
