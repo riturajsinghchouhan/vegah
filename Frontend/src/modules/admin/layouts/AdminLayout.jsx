@@ -13,7 +13,7 @@ export default function AdminLayout() {
   };
 
   return (
-    <div className="flex min-h-screen bg-gray-50 font-sans text-gray-900" style={{ colorScheme: "light" }}>
+    <div className="admin-scope flex min-h-screen bg-gray-50 font-sans text-gray-900" style={{ colorScheme: "light" }}>
       <AdminSidebar isOpen={isSidebarOpen} setIsOpen={setIsSidebarOpen} />
 
       <div

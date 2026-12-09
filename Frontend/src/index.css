@@ -30,6 +30,43 @@ html.light {
   box-sizing: border-box;
 }
 
+/* Admin panel typography: Poppins for headings, Open Sans for body text */
+.admin-scope {
+  font-family: "Open Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+.admin-scope h1,
+.admin-scope h2,
+.admin-scope h3,
+.admin-scope h4,
+.admin-scope h5,
+.admin-scope h6 {
+  font-family: "Poppins", "Open Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Admin login glassmorphism */
+.admin-glass-bg {
+  background:
+    radial-gradient(circle at 15% 20%, rgba(2, 81, 176, 0.35), transparent 45%),
+    radial-gradient(circle at 85% 80%, rgba(209, 255, 66, 0.35), transparent 40%),
+    linear-gradient(135deg, #eaf2fb 0%, #cfe0f7 100%);
+}
+
+.glass-card {
+  background: rgba(255, 255, 255, 0.25);
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  box-shadow: 0 8px 32px rgba(2, 81, 176, 0.15), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+}
+
+.glass-input {
+  background: rgba(255, 255, 255, 0.45);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+}
+
 html {
   scroll-behavior: smooth;
 }

@@ -44,7 +44,7 @@ export default function AdminLogin() {
   };
 
   return (
-    <div className="min-h-screen bg-[#EAF2FB] relative overflow-hidden flex flex-col font-sans text-gray-800">
+    <div className="admin-scope admin-glass-bg min-h-screen relative overflow-hidden flex flex-col font-sans text-gray-800">
 
       {/* Background Graphic Elements */}
       {/* Dotted pattern top-left */}
@@ -99,7 +99,7 @@ export default function AdminLogin() {
             <div className="w-12 h-1 bg-[#D1FF42] mt-8 rounded-full"></div>
 
             {/* Feature Cards */}
-            <div className="flex flex-wrap gap-4 mt-16 bg-white/60 backdrop-blur-md p-4 rounded-3xl border border-white/50 shadow-sm max-w-fit">
+            <div className="glass-card flex flex-wrap gap-4 mt-16 p-4 rounded-3xl max-w-fit">
               <div className="text-center px-4 py-2">
                 <div className="w-10 h-10 mx-auto bg-[#EAF2FB] text-[#0251B0] rounded-full flex items-center justify-center mb-3">
                   <ShieldCheck size={20} />
@@ -133,7 +133,7 @@ export default function AdminLogin() {
         {/* Right Panel - Login Card */}
         <div className="flex-1 flex flex-col justify-center items-center lg:items-end py-10 lg:py-16 relative w-full">
           
-          <div className="bg-white p-10 lg:p-14 rounded-[2.5rem] shadow-2xl shadow-[#0251B0]/5 border border-white w-full max-w-[460px] relative z-20">
+          <div className="glass-card p-10 lg:p-14 rounded-[2.5rem] w-full max-w-[460px] relative z-20">
 
             {/* Form Header */}
             <div className="flex flex-col items-center text-center mb-10">
@@ -159,7 +159,7 @@ export default function AdminLogin() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="block w-full pl-12 pr-4 py-4 border border-gray-200 rounded-2xl focus:ring-4 focus:ring-[#0251B0]/10 focus:border-[#0251B0] text-[15px] font-medium text-gray-800 transition-all outline-none bg-white"
+                    className="glass-input block w-full pl-12 pr-4 py-4 rounded-2xl focus:ring-4 focus:ring-[#0251B0]/10 focus:border-[#0251B0] text-[15px] font-medium text-gray-800 transition-all outline-none"
                     placeholder="Enter your email"
                   />
                 </div>
@@ -176,7 +176,7 @@ export default function AdminLogin() {
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="block w-full pl-12 pr-12 py-4 border border-gray-200 rounded-2xl focus:ring-4 focus:ring-[#0251B0]/10 focus:border-[#0251B0] text-[15px] font-medium text-gray-800 transition-all outline-none bg-white"
+                    className="glass-input block w-full pl-12 pr-12 py-4 rounded-2xl focus:ring-4 focus:ring-[#0251B0]/10 focus:border-[#0251B0] text-[15px] font-medium text-gray-800 transition-all outline-none"
                     placeholder="Enter your password"
                   />
                   <button
