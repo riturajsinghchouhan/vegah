@@ -1,15 +1,11 @@
 import React, { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { 
-  ShieldCheckIcon as ShieldCheck, 
-  MapPinIcon as MapPin, 
-  ZapIcon as Zap, 
-  LockIcon as Lock, 
-  EyeIcon as Eye, 
+import {
+  LockIcon as Lock,
+  EyeIcon as Eye,
   EyeOffIcon as EyeOff,
-  ArrowRightIcon as ArrowRight
 } from "lucide-animated";
-import { Shield, Headphones, Award, Mail } from "lucide-react";
+import { Mail } from "lucide-react";
 import api from "../../../services/api";
 
 export default function AdminLogin() {
@@ -43,198 +39,119 @@ export default function AdminLogin() {
     }
   };
 
+  const inputCls =
+    "block w-full pl-12 pr-4 py-3.5 rounded-full bg-white/80 text-[#1f2a24] placeholder:text-[#8a958d] text-[14px] border border-[#cfd8d1] shadow-[inset_0_1px_2px_rgba(0,0,0,0.04)] focus:border-[#1f2a24] focus:bg-white outline-none transition-colors";
+
   return (
-    <div className="admin-scope login-dark-bg min-h-screen relative overflow-hidden flex flex-col font-sans text-slate-200">
+    <div
+      className="admin-scope min-h-screen w-full flex items-center justify-center p-4 sm:p-8 bg-[#dfe5df]"
+      style={{ fontFamily: "Poppins, sans-serif" }}
+    >
+      {/* Framed panel */}
+      <div className="relative w-full max-w-[1080px] min-h-[600px] rounded-[28px] overflow-hidden border border-white/70 shadow-[0_30px_60px_-20px_rgba(31,42,36,0.35)] bg-gradient-to-br from-[#aebfb1] via-[#8ea593] to-[#5f7a66] flex items-center justify-center lg:justify-end">
 
-      {/* Background Graphic Elements */}
-      {/* Dotted pattern top-left */}
-      <div className="absolute top-10 left-10 opacity-30 hidden md:block">
-        <svg width="60" height="60" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
-          <pattern id="dots" x="0" y="0" width="15" height="15" patternUnits="userSpaceOnUse">
-            <circle fill="#60a5fa" cx="2" cy="2" r="2"></circle>
-          </pattern>
-          <rect x="0" y="0" width="100%" height="100%" fill="url(#dots)"></rect>
+        {/* Decorative leaves */}
+        <svg className="absolute inset-0 w-full h-full pointer-events-none" viewBox="0 0 1080 640" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <g fill="#e6eee7" opacity="0.28">
+            <path d="M-20 640C40 470 120 330 260 250C250 400 180 540 40 650Z" />
+            <path d="M130 660C190 560 300 470 430 450C410 560 300 650 150 670Z" />
+          </g>
+          <g fill="#2f4a38" opacity="0.35">
+            <path d="M60 -10C170 60 230 170 220 300C110 240 50 130 60 -10Z" />
+            <path d="M260 -20C340 40 380 120 370 210C280 170 240 90 260 -20Z" />
+            <path d="M-10 330C80 360 140 430 150 520C60 500 0 430 -10 330Z" />
+          </g>
+          <g fill="none" stroke="#f1f5f1" strokeOpacity="0.35" strokeWidth="1.5">
+            <path d="M80 640C150 520 230 420 340 360" />
+            <path d="M120 -10C170 70 190 150 190 240" />
+          </g>
         </svg>
-      </div>
 
-      {/* Dotted pattern bottom-right */}
-      <div className="absolute bottom-20 right-10 opacity-30 hidden md:block">
-        <svg width="80" height="80" viewBox="0 0 60 60" xmlns="http://www.w3.org/2000/svg">
-          <pattern id="dots2" x="0" y="0" width="15" height="15" patternUnits="userSpaceOnUse">
-            <circle fill="#60a5fa" cx="2" cy="2" r="2"></circle>
-          </pattern>
-          <rect x="0" y="0" width="100%" height="100%" fill="url(#dots2)"></rect>
-        </svg>
-      </div>
-
-      {/* Large light blue/lime circles/waves */}
-      <div className="absolute -top-[20%] left-[20%] w-[50vw] h-[50vw] rounded-full bg-blue-500/10 blur-3xl pointer-events-none"></div>
-      <div className="absolute top-[30%] -left-[10%] w-[40vw] h-[40vw] rounded-full bg-violet-600/10 blur-3xl -z-10 pointer-events-none"></div>
-      <div className="absolute bottom-0 left-0 w-64 h-64 bg-gradient-to-tr from-blue-600 to-[#D1FF42] rounded-tr-[100%] opacity-40 blur-sm z-0 pointer-events-none"></div>
-
-      {/* Main Content Layout */}
-      <div className="flex-1 max-w-[1440px] mx-auto w-full flex flex-col lg:flex-row relative z-10 px-6 sm:px-12 lg:px-20">
-        
-        {/* Left Panel - Branding & Marketing */}
-        <div className="flex-1 flex flex-col justify-between py-10 lg:py-16 pr-0 lg:pr-10">
-          
-          {/* Logo */}
-          <div className="flex items-center gap-3">
-            <img src="/assets/swoop/icon-falcon-reversed.svg" alt="Swoop" className="h-10 w-auto" />
-            <div>
-              <h1 className="text-2xl font-black text-white tracking-tight">Swoop</h1>
-              <p className="text-xs text-slate-400 font-medium">Smart Rides. Better Cities.</p>
-            </div>
+        {/* Brand + vehicles */}
+        <div className="absolute left-8 top-8 hidden md:block">
+          <p className="text-[#f1f5f1]/80 text-xs tracking-[0.25em] uppercase">Admin Console</p>
+        </div>
+        <div className="absolute left-0 top-0 bottom-0 w-[54%] hidden lg:block pointer-events-none">
+          <div className="absolute top-[16%] left-0 right-0 text-center px-10">
+            <h1
+              className="text-white text-6xl xl:text-7xl leading-none"
+              style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700 }}
+            >
+              Swoop
+            </h1>
+            <p className="mt-3 text-[#f1f5f1]/85 text-sm">Smart rides. Better cities.</p>
           </div>
 
-          {/* Headlines */}
-          <div className="my-16 lg:my-0 mt-20">
-            <h2 className="text-5xl lg:text-7xl font-black text-white leading-[1.15] tracking-tight">
-              Ride <span className="text-blue-400 drop-shadow-[0_0_18px_rgba(96,165,250,0.6)]">Smart.</span><br />
-              Live <span className="text-blue-400 drop-shadow-[0_0_18px_rgba(96,165,250,0.6)]">Free.</span>
-            </h2>
-            <p className="mt-6 text-lg text-slate-400 max-w-sm leading-relaxed">
-              Your trusted scooty rental partner for every journey.
-            </p>
-            <div className="w-12 h-1 bg-[#D1FF42] mt-8 rounded-full shadow-[0_0_14px_rgba(209,255,66,0.8)]"></div>
-
-            {/* Feature Cards */}
-            <div className="login-glass flex flex-wrap gap-4 mt-16 p-4 rounded-3xl max-w-fit">
-              <div className="text-center px-4 py-2">
-                <div className="w-10 h-10 mx-auto bg-blue-500/15 text-blue-400 ring-1 ring-blue-400/30 shadow-[0_0_14px_rgba(59,130,246,0.35)] rounded-full flex items-center justify-center mb-3">
-                  <ShieldCheck size={20} />
-                </div>
-                <div className="text-xs font-bold text-white">Safe & Reliable</div>
-                <div className="text-[10px] text-slate-400 mt-0.5">Well maintained</div>
-              </div>
-              <div className="text-center px-4 py-2 border-l border-slate-600/50">
-                <div className="w-10 h-10 mx-auto bg-blue-500/15 text-blue-400 ring-1 ring-blue-400/30 shadow-[0_0_14px_rgba(59,130,246,0.35)] rounded-full flex items-center justify-center mb-3">
-                  <MapPin size={20} />
-                </div>
-                <div className="text-xs font-bold text-white">Wide Coverage</div>
-                <div className="text-[10px] text-slate-400 mt-0.5">Across your city</div>
-              </div>
-              <div className="text-center px-4 py-2 border-l border-slate-600/50">
-                <div className="w-10 h-10 mx-auto bg-blue-500/15 text-blue-400 ring-1 ring-blue-400/30 shadow-[0_0_14px_rgba(59,130,246,0.35)] rounded-full flex items-center justify-center mb-3">
-                  <Zap size={20} />
-                </div>
-                <div className="text-xs font-bold text-white">Easy Booking</div>
-                <div className="text-[10px] text-slate-400 mt-0.5">In just a few clicks</div>
-              </div>
-            </div>
-          </div>
-
-          {/* Footer Left */}
-          <div className="text-xs text-slate-500 font-medium mt-10 lg:mt-0">
-            © 2025 Swoop. All rights reserved.
-          </div>
+          {/* soft light disc behind the vehicles */}
+          <div className="absolute bottom-[-12%] left-[4%] w-[92%] aspect-square rounded-full bg-[#eef3ee]/70 blur-[2px]" />
+          {/* white-background photos are multiplied into the disc so the backdrop disappears */}
+          <img
+            src="/assets/category/dfafa.png"
+            alt="Scooty"
+            className="absolute bottom-[4%] left-[2%] w-[62%] mix-blend-multiply drop-shadow-[0_18px_18px_rgba(31,42,36,0.25)]"
+          />
+          <img
+            src="/assets/category/image.png"
+            alt="Electric scooty"
+            className="absolute bottom-[14%] right-[-2%] w-[50%] mix-blend-multiply drop-shadow-[0_14px_14px_rgba(31,42,36,0.25)]"
+          />
         </div>
 
-        {/* Right Panel - Login Card */}
-        <div className="flex-1 flex flex-col justify-center items-center lg:items-end py-10 lg:py-16 relative w-full">
-          
-          <div className="login-glass p-10 lg:p-14 rounded-[2.5rem] w-full max-w-[460px] relative z-20">
+        {/* Glass card */}
+        <div className="relative z-10 w-full max-w-[380px] m-4 sm:m-8 lg:mr-16 rounded-[28px] bg-white/55 backdrop-blur-xl border border-white/70 shadow-[0_20px_40px_-12px_rgba(31,42,36,0.35)] px-7 py-9">
 
-            {/* Form Header */}
-            <div className="flex flex-col items-center text-center mb-10">
-              <div className="w-20 h-20 bg-blue-500/10 ring-1 ring-blue-400/30 rounded-full flex items-center justify-center shadow-[0_0_30px_rgba(59,130,246,0.4)] mb-6 relative">
-                <div className="absolute inset-0 bg-blue-500/20 rounded-full blur-md"></div>
-                <img src="/assets/swoop/icon-falcon-reversed.svg" alt="Swoop" className="h-9 w-auto relative z-10" />
-              </div>
-              <h3 className="text-[28px] font-black text-white">Welcome Back</h3>
-              <p className="text-[15px] text-slate-400 mt-2 font-medium">Login to continue your ride</p>
-            </div>
-
-            {/* Form */}
-            <form onSubmit={handleLogin} className="space-y-6">
-              
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-2 pl-1">Email</label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                    <Mail size={20} className="text-slate-500" />
-                  </div>
-                  <input
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    className="login-input block w-full pl-12 pr-4 py-4 rounded-2xl focus:ring-4 focus:ring-blue-500/25 focus:border-blue-400 text-[15px] font-medium transition-all outline-none"
-                    placeholder="Enter your email"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold text-slate-300 mb-2 pl-1">Password</label>
-                <div className="relative">
-                  <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
-                    <Lock size={20} className="text-slate-500" />
-                  </div>
-                  <input
-                    type={showPassword ? "text" : "password"}
-                    required
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    className="login-input block w-full pl-12 pr-12 py-4 rounded-2xl focus:ring-4 focus:ring-blue-500/25 focus:border-blue-400 text-[15px] font-medium transition-all outline-none"
-                    placeholder="Enter your password"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute inset-y-0 right-0 pr-4 flex items-center text-slate-500 hover:text-slate-300 transition-colors"
-                  >
-                    {showPassword ? <EyeOff size={20} /> : <Eye size={20} />}
-                  </button>
-                </div>
-              </div>
-
-              <div className="pt-4">
-                <button
-                  type="submit"
-                  className="w-full flex justify-between items-center py-4 px-6 rounded-2xl shadow-[0_0_24px_rgba(59,130,246,0.45)] text-[15px] font-bold text-white bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 transition-all hover:shadow-[0_0_34px_rgba(96,165,250,0.65)] hover:-translate-y-0.5 active:scale-95 group"
-                >
-                  <span className="mx-auto pl-6">Login</span>
-                  <ArrowRight size={20} className="group-hover:translate-x-1 transition-transform" />
-                </button>
-              </div>
-
-            </form>
+          <div className="text-center mb-7">
+            <h3 className="text-[24px] font-medium text-[#1f2a24]">Welcome back</h3>
+            <p className="text-[12px] text-[#4d5a52] mt-1">Sign in to the Swoop admin panel</p>
           </div>
 
-          {/* Footer Right - Mini Features */}
-          <div className="flex flex-wrap justify-center lg:justify-end gap-6 mt-12 lg:absolute lg:bottom-12 w-full lg:right-10">
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full border border-blue-400/30 flex items-center justify-center text-blue-400 bg-slate-900/70 shadow-[0_0_12px_rgba(59,130,246,0.3)]">
-                <Shield size={14} />
+          <form onSubmit={handleLogin} className="space-y-4">
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none">
+                <Mail size={17} className="text-[#6b786f]" />
               </div>
-              <div>
-                <div className="text-[10px] font-bold text-white">Secure Payments</div>
-                <div className="text-[9px] text-slate-400">100% safe & secure</div>
-              </div>
-            </div>
-            
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full border border-blue-400/30 flex items-center justify-center text-blue-400 bg-slate-900/70 shadow-[0_0_12px_rgba(59,130,246,0.3)]">
-                <Headphones size={14} />
-              </div>
-              <div>
-                <div className="text-[10px] font-bold text-white">24/7 Support</div>
-                <div className="text-[9px] text-slate-400">We're here to help</div>
-              </div>
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className={inputCls}
+                placeholder="Enter your email"
+              />
             </div>
 
-            <div className="flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full border border-blue-400/30 flex items-center justify-center text-blue-400 bg-slate-900/70 shadow-[0_0_12px_rgba(59,130,246,0.3)]">
-                <Award size={14} />
+            <div className="relative">
+              <div className="absolute inset-y-0 left-0 pl-4 flex items-center pointer-events-none text-[#6b786f]">
+                <Lock size={17} />
               </div>
-              <div>
-                <div className="text-[10px] font-bold text-white">Best Prices</div>
-                <div className="text-[9px] text-slate-400">Affordable rides</div>
-              </div>
+              <input
+                type={showPassword ? "text" : "password"}
+                required
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className={`${inputCls} pr-12`}
+                placeholder="Enter your password"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword(!showPassword)}
+                className="absolute inset-y-0 right-0 pr-4 flex items-center text-[#6b786f] hover:text-[#1f2a24] transition-colors"
+              >
+                {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+              </button>
             </div>
-          </div>
 
+            <button
+              type="submit"
+              className="w-full mt-2 py-3.5 rounded-full bg-[#1f2a24] hover:bg-[#2c3b32] text-white text-[15px] font-medium shadow-[0_8px_18px_-6px_rgba(31,42,36,0.6)] transition-colors active:scale-[0.98]"
+            >
+              Login
+            </button>
+          </form>
+
+          <p className="text-center text-[11px] text-[#4d5a52] mt-6">
+            © 2025 Swoop. All rights reserved.
+          </p>
         </div>
       </div>
     </div>
