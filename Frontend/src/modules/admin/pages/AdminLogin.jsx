@@ -74,26 +74,23 @@ export default function AdminLogin() {
         <div className="absolute left-0 top-0 bottom-0 w-[54%] hidden lg:block pointer-events-none">
           <div className="absolute top-[16%] left-0 right-0 text-center px-10">
             <h1
-              className="text-white text-6xl xl:text-7xl leading-none"
+              className="text-[#143d27] text-6xl xl:text-7xl leading-none"
               style={{ fontFamily: "'Playfair Display', serif", fontWeight: 700 }}
             >
               Swoop
             </h1>
-            <p className="mt-3 text-[#f1f5f1]/85 text-sm">Smart rides. Better cities.</p>
+            <p className="mt-3 text-[#1d4d33] text-sm font-medium">Smart rides. Better cities.</p>
           </div>
 
-          {/* soft light disc behind the vehicles */}
-          <div className="absolute bottom-[-12%] left-[4%] w-[92%] aspect-square rounded-full bg-[#eef3ee]/70 blur-[2px]" />
-          {/* white-background photos are multiplied into the disc so the backdrop disappears */}
           <img
-            src="/assets/category/dfafa.png"
+            src="/assets/category/dfafa-nobg.png"
             alt="Scooty"
-            className="absolute bottom-[4%] left-[2%] w-[62%] mix-blend-multiply drop-shadow-[0_18px_18px_rgba(31,42,36,0.25)]"
+            className="absolute bottom-[6%] left-[2%] w-[58%] drop-shadow-[0_22px_18px_rgba(20,50,35,0.35)]"
           />
           <img
-            src="/assets/category/image.png"
+            src="/assets/category/image-nobg.png"
             alt="Electric scooty"
-            className="absolute bottom-[14%] right-[-2%] w-[50%] mix-blend-multiply drop-shadow-[0_14px_14px_rgba(31,42,36,0.25)]"
+            className="absolute bottom-[16%] right-[-2%] w-[46%] drop-shadow-[0_16px_14px_rgba(20,50,35,0.35)]"
           />
         </div>
 
