@@ -99,17 +99,30 @@ import Booking from '../../models/Booking.js';
 import User from '../../models/User.js';
 
 export const getInventorySummary = async () => {
-  const [totalVehicles, available, booked, maintenance] = await Promise.all([
-    Vehicle.countDocuments({ deletedAt: null }),
-    Vehicle.countDocuments({ deletedAt: null, status: 'AVAILABLE' }),
-    Vehicle.countDocuments({ deletedAt: null, status: { $in: ['BOOKED', 'ACTIVE', 'RESERVED'] } }),
-    Vehicle.countDocuments({ deletedAt: null, status: 'MAINTENANCE' })
-  ]);
+  // Counted in units, not models: one vehicle row stands for `totalStock` scooties.
+  const vehicles = await Vehicle.find({ deletedAt: null, status: { $ne: 'INACTIVE' } })
+    .select('status totalStock availableStock')
+    .lean();
+
+  const units = (v, field) => Math.max(Number(v[field] ?? 0), 0);
+  let totalVehicles = 0;
+  let available = 0;
+  let maintenance = 0;
+
+  vehicles.forEach((v) => {
+    const total = units(v, 'totalStock');
+    totalVehicles += total;
+    if (v.status === 'MAINTENANCE') {
+      maintenance += total;
+    } else {
+      available += Math.min(units(v, 'availableStock'), total);
+    }
+  });
 
   return {
     totalVehicles,
     available,
-    booked,
+    booked: Math.max(totalVehicles - available - maintenance, 0),
     maintenance
   };
 };

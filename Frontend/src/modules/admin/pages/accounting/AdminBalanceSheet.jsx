@@ -81,7 +81,7 @@ export default function AdminBalanceSheet() {
         }
       `}</style>
 
-      <div className="no-print flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="admin-page-header no-print flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-gray-900">Balance Sheet</h1>
           <p className="text-sm text-gray-500 mt-1">Dashboard &gt; Accounting &gt; Balance Sheet</p>

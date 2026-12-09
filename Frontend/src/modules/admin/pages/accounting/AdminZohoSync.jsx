@@ -266,7 +266,7 @@ const AdminZohoSync = () => {
 
   return (
     <div className="space-y-6">
-      <div>
+      <div className="admin-page-header">
         <h1 className="text-xl font-semibold text-gray-900">Zoho Books</h1>
         <p className="text-sm text-gray-500 mt-1">
           GST-compliant mirror of the ledger. Invoices, payments and expenses are pushed here for filing.

@@ -53,8 +53,8 @@ export default function StatCard({
           : undefined
       }
       className={cn(
-        "bg-white border border-gray-100 rounded-xl shadow-sm group relative overflow-hidden p-5",
-        clickable && "cursor-pointer hover:shadow-md hover:border-gray-200 active:scale-[0.99] transition-all duration-200",
+        "admin-glow-card bg-white border border-blue-100 rounded-xl group relative overflow-hidden p-5",
+        clickable && "cursor-pointer active:scale-[0.99]",
         className
       )}
     >
@@ -94,7 +94,7 @@ export default function StatCard({
           )}
         </div>
         {icon && (
-          <span className="flex h-10 w-10 shrink-0 items-center justify-center text-blue-400 transition-all duration-200 group-hover:scale-110">
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center text-blue-500 drop-shadow-[0_0_8px_rgba(59,130,246,0.55)] transition-all duration-200 group-hover:scale-110">
             {icon}
           </span>
         )}

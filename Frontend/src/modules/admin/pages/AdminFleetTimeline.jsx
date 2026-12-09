@@ -245,7 +245,7 @@ export default function AdminFleetTimeline() {
     <div className="space-y-6 pb-8 max-w-[1600px] mx-auto bg-white/90 backdrop-blur-3xl p-4 sm:p-8 rounded-2xl border border-gray-100 shadow-2xl shadow-indigo-100/30">
 
       {/* Header */}
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4 border-b border-gray-100 pb-4">
+      <div className="admin-page-header flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Fleet Timeline</h1>
           <p className="text-sm text-gray-500 mt-1">Real-time vehicle availability, bookings, pickups, returns and maintenance status.</p>

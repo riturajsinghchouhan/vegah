@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 /**
  * PageHeader — standard top-of-page header for every admin page.
  * Hierarchy: eyebrow (optional) → title → description (optional) + actions slot.
+ * Rendered as one card (`admin-page-header`) so title and subtitle sit in a single section.
  */
 export default function PageHeader({
   eyebrow,
@@ -15,7 +16,7 @@ export default function PageHeader({
   return (
     <div
       className={cn(
-        "flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between",
+        "admin-page-header flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between",
         className
       )}
     >

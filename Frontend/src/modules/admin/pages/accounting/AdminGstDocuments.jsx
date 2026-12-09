@@ -173,7 +173,7 @@ const AdminGstDocuments = () => {
 
   return (
     <div className="space-y-6">
-      <div>
+      <div className="admin-page-header">
         <h1 className="text-xl font-semibold text-gray-900">GST Documents</h1>
         <p className="text-sm text-gray-500 mt-1">
           Tax invoices and credit notes, numbered per financial year. Issued documents cannot be edited or deleted.

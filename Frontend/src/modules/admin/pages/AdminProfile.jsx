@@ -30,7 +30,7 @@ export default function AdminProfile() {
   return (
     <div className="space-y-6 pb-8 max-w-[1200px] mx-auto">
       {/* Header */}
-      <div className="flex items-center justify-between">
+      <div className="admin-page-header flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-gray-900">Admin Profile</h1>
           <p className="text-sm text-gray-500 mt-1">Manage your account settings and preferences.</p>

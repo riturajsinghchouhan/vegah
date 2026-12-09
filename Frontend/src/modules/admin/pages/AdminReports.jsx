@@ -85,7 +85,7 @@ export default function AdminReports() {
   return (
     <div className="space-y-6 pb-8 max-w-[1600px] mx-auto">
       {/* Header & Actions */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="admin-page-header flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-gray-900">Reports & Analytics</h1>
           <p className="text-sm text-gray-500 mt-1">Live database performance metrics & operational insights</p>
