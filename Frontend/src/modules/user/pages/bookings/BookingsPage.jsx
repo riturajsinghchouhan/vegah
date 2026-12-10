@@ -86,6 +86,11 @@ const BookingsPage = () => {
         status: st,
         tabCategory,
         amount: b.totalAmount ?? b.amount ?? 0,
+        // totalAmount bundles the refundable deposit with the rent, so split it
+        // out and show each on its own line.
+        deposit: Number(b.securityDeposit) || 0,
+        rentAmount: Math.max((b.totalAmount ?? b.amount ?? 0) - (Number(b.securityDeposit) || 0), 0),
+        depositRefunded: b.depositStatus === 'REFUNDED',
         // The rental runs from the day the EV was actually collected, so once the
         // hub has handed it over that is the date the rider is shown - not the
         // slot they booked, which may be days earlier.
@@ -265,7 +270,25 @@ const BookingsPage = () => {
                 )}
 
                 {/* Footer / Actions */}
-                <div className="flex items-center justify-between mt-2 pt-4 border-t border-app-border">
+                {booking.deposit > 0 && (
+                  <div className="mt-2 space-y-1.5 pt-3 border-t border-app-border text-[12px]">
+                    <div className="flex items-center justify-between">
+                      <span className="font-semibold text-app-subtle">Rental amount</span>
+                      <span className="font-bold text-app-text">{formatCurrency(booking.rentAmount).replace('.00', '')}</span>
+                    </div>
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <span className="font-semibold text-app-subtle">Security deposit</span>
+                        <p className="text-[10px] font-semibold text-emerald-400">
+                          {booking.depositRefunded ? 'Refunded' : 'Refundable after completion'}
+                        </p>
+                      </div>
+                      <span className="font-bold text-app-text">{formatCurrency(booking.deposit).replace('.00', '')}</span>
+                    </div>
+                  </div>
+                )}
+
+                <div className={`flex items-center justify-between ${booking.deposit > 0 ? 'mt-3' : 'mt-2 pt-4 border-t border-app-border'}`}>
                   <div>
                     <p className="text-[10px] font-bold text-app-subtle">Total Amount</p>
                     <p className="text-[16px] font-bold text-app-text">

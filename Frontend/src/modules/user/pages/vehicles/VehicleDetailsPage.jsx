@@ -103,7 +103,10 @@ const VehicleDetailsPage = () => {
                 <span className="font-medium text-app-text">Rs {vehicle.prices.day}</span>
               </div>
               <div className="mt-3 flex items-center justify-between text-sm text-app-subtle">
-                <span>Security deposit</span>
+                <span>
+                  Security deposit
+                  <span className="block text-[11px] font-semibold text-emerald-500">Refundable after completion</span>
+                </span>
                 <span className="font-medium text-app-text">Rs {vehicle.deposit}</span>
               </div>
             </div>

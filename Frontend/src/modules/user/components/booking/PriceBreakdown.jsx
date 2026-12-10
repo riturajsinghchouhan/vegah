@@ -14,7 +14,12 @@ const PriceBreakdown = ({ pricing }) => (
     <div className="mt-4 space-y-3">
       {rows(pricing).map((row) => (
         <div key={row.label} className="flex items-center justify-between text-sm text-app-subtle">
-          <span>{row.label}</span>
+          <span>
+            {row.label}
+            {row.label === "Security deposit" && (
+              <span className="block text-[11px] font-semibold text-emerald-500">Refundable after completion</span>
+            )}
+          </span>
           <span className="font-medium text-app-text">{formatCurrency(row.value)}</span>
         </div>
       ))}
