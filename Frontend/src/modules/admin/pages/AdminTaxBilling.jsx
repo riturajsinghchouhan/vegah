@@ -154,7 +154,45 @@ export default function AdminTaxBilling() {
     }
   };
 
+  // Customers for the "pick a customer" dropdown. Searched on the server so it
+  // still works once there are more customers than one page holds.
+  const [customers, setCustomers] = useState([]);
+  const [customerSearch, setCustomerSearch] = useState("");
+  const [customerId, setCustomerId] = useState("");
+
+  useEffect(() => {
+    if (!showCreate) return undefined;
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      try {
+        const res = await adminService.getUsers({ limit: 100, search: customerSearch.trim() || undefined });
+        if (!cancelled) setCustomers(res.items || []);
+      } catch (err) {
+        console.error("Error fetching customers:", err);
+      }
+    }, 250);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [showCreate, customerSearch]);
+
+  const handlePickCustomer = (e) => {
+    const id = e.target.value;
+    setCustomerId(id);
+    const user = customers.find((u) => String(u._id || u.id) === id);
+    if (!user) return;
+    setCreateForm((prev) => ({
+      ...prev,
+      customerName: user.fullName || user.name || "",
+      customerPhone: user.phone || "",
+      customerEmail: user.email || "",
+    }));
+  };
+
   const openCreate = () => {
+    setCustomerId("");
+    setCustomerSearch("");
     setCreateForm({
       ...EMPTY_INVOICE_FORM,
       gstRate: String(settings.gstRate ?? 18),
@@ -496,6 +534,26 @@ export default function AdminTaxBilling() {
             </div>
 
             <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="sm:col-span-2">
+                <label className="block text-sm font-medium text-gray-700 mb-1">Select Customer</label>
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <input
+                    value={customerSearch}
+                    onChange={(e) => setCustomerSearch(e.target.value)}
+                    placeholder="Search name, phone or email"
+                    className="sm:w-1/2 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                  />
+                  <select value={customerId} onChange={handlePickCustomer} className="sm:w-1/2 px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white">
+                    <option value="">-- Choose existing customer --</option>
+                    {customers.map((u) => (
+                      <option key={u._id || u.id} value={u._id || u.id}>
+                        {(u.fullName || u.name || "Unnamed")}{u.phone ? ` - ${u.phone}` : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <p className="text-xs text-gray-400 mt-1">Fills name, phone and email below. You can still edit them or type a new customer.</p>
+              </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Customer Name <span className="text-rose-500">*</span></label>
                 <input value={createForm.customerName} onChange={setField("customerName")} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" required />

@@ -1479,25 +1479,39 @@ export const extendBooking = async (bookingId, userId, extraHours) => {
 // The plans are the Weekly / Monthly prices the admin sets on each EV
 // (`pricePerDay` = weekly, `pricePerHour` = monthly; see utils/pricing.js).
 
-const buildExtensionPlans = (vehicle) => [
-  { id: 'WEEKLY', name: 'Weekly plan', durationDays: 7, price: Number(vehicle?.pricePerDay) || 0 },
-  { id: 'MONTHLY', name: 'Monthly plan', durationDays: 30, price: Number(vehicle?.pricePerHour) || 0 },
-].filter((plan) => plan.price > 0);
+// The admin's Weekly / Monthly price is the ex-GST price. `price` is what the
+// rider pays - the plan price plus GST - so every charge, payment and invoice
+// downstream (which all treat amounts as GST-inclusive) stays correct.
+const buildExtensionPlans = (vehicle, gstRate) => {
+  const rate = Number(gstRate) || 0;
+  return [
+    { id: 'WEEKLY', name: 'Weekly plan', durationDays: 7, basePrice: Number(vehicle?.pricePerDay) || 0 },
+    { id: 'MONTHLY', name: 'Monthly plan', durationDays: 30, basePrice: Number(vehicle?.pricePerHour) || 0 },
+  ]
+    .filter((plan) => plan.basePrice > 0)
+    .map((plan) => {
+      const gstAmount = Math.round(plan.basePrice * rate / 100);
+      return { ...plan, gstRate: rate, gstAmount, price: plan.basePrice + gstAmount };
+    });
+};
 
-const findExtensionPlan = (vehicle, planId) => {
-  const plan = buildExtensionPlans(vehicle).find((p) => p.id === String(planId || '').toUpperCase());
+const findExtensionPlan = async (vehicle, planId) => {
+  const pricingSettings = await settingsService.getSettings('pricing');
+  const plan = buildExtensionPlans(vehicle, pricingSettings.gstRate ?? 18)
+    .find((p) => p.id === String(planId || '').toUpperCase());
   if (!plan) throw new BadRequestError('This plan is not available for your EV');
   return plan;
 };
 
 export const getExtensionPlans = async (bookingId, userId) => {
   const booking = await loadExtendableBooking(bookingId, userId);
-  return buildExtensionPlans(booking.vehicle);
+  const pricingSettings = await settingsService.getSettings('pricing');
+  return buildExtensionPlans(booking.vehicle, pricingSettings.gstRate ?? 18);
 };
 
 export const createExtensionOrder = async (bookingId, userId, planId) => {
   const booking = await loadExtendableBooking(bookingId, userId);
-  const plan = findExtensionPlan(booking.vehicle, planId);
+  const plan = await findExtensionPlan(booking.vehicle, planId);
 
   if (!razorpay) {
     throw new BadRequestError('Online payments are not configured. Please contact support.');
@@ -1568,7 +1582,7 @@ export const verifyExtensionPayment = async (bookingId, userId, { razorpayOrderI
   }
 
   const booking = await loadExtendableBooking(bookingId, userId);
-  const plan = findExtensionPlan(booking.vehicle, payment.extensionPlan);
+  const plan = await findExtensionPlan(booking.vehicle, payment.extensionPlan);
 
   const result = await applyExtension(booking, userId, {
     extraMs: plan.durationDays * DAY_IN_MS,
@@ -1600,7 +1614,7 @@ export const requestCashExtension = async (bookingId, userId, planId) => {
   await cod.assertCodEnabled();
 
   const booking = await loadExtendableBooking(bookingId, userId);
-  const plan = findExtensionPlan(booking.vehicle, planId);
+  const plan = await findExtensionPlan(booking.vehicle, planId);
 
   const existing = await ExtensionRequest.findOne({ booking: booking._id, status: 'PENDING' });
   if (existing) {
@@ -1637,7 +1651,7 @@ export const approveCashExtension = async (requestId, adminId) => {
     request.booking.toString(),
     request.user.toString()
   );
-  const plan = findExtensionPlan(booking.vehicle, request.planId);
+  const plan = await findExtensionPlan(booking.vehicle, request.planId);
 
   const payment = await Payment.create({
     booking: booking._id,

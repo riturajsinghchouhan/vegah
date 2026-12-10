@@ -647,6 +647,11 @@ const ActiveRentalPage = () => {
                     </div>
                     <div className="text-right">
                       <p className="text-base font-bold text-app-text">{formatCurrency(plan.price)}</p>
+                      {plan.gstAmount > 0 && (
+                        <p className="text-[10px] text-app-subtle">
+                          {formatCurrency(plan.basePrice)} + {plan.gstRate}% GST
+                        </p>
+                      )}
                       <p className="text-[11px] font-semibold text-app-primary">
                         {payingPlanId === plan.id
                           ? (paymentMode === "CASH" ? "Extending..." : "Opening payment...")
