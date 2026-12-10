@@ -518,7 +518,7 @@ export default function AdminTaxBilling() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <form
             onSubmit={handleCreateInvoice}
-            className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto"
+            className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto show-scrollbar overscroll-contain"
           >
             <div className="flex items-center justify-between p-4 border-b border-gray-100 bg-gray-50/50">
               <span className="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
@@ -647,7 +647,7 @@ export default function AdminTaxBilling() {
       {/* Bin Modal */}
       {showBin && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto show-scrollbar overscroll-contain">
             <div className="flex items-center justify-between p-4 border-b border-gray-100 bg-gray-50/50">
               <div>
                 <span className="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
@@ -734,7 +734,7 @@ export default function AdminTaxBilling() {
       {/* Invoice Viewer / Print Modal */}
       {selectedInvoice && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto show-scrollbar overscroll-contain">
             {/* Modal Actions */}
             <div className="flex items-center justify-between p-4 border-b border-gray-100 bg-gray-50/50">
               <span className="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
