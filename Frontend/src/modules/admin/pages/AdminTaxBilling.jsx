@@ -20,6 +20,8 @@ const EMPTY_INVOICE_FORM = {
   notes: "",
 };
 
+const PAGE_SIZE = 10;
+
 const PAYMENT_MODES = ["CASH", "ONLINE", "UPI", "CARD", "BANK_TRANSFER", "WALLET", "OTHER"];
 
 const formatDate = (value) =>
@@ -30,6 +32,7 @@ export default function AdminTaxBilling() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const [page, setPage] = useState(1);
   const [selectedInvoice, setSelectedInvoice] = useState(null);
   const [downloadingId, setDownloadingId] = useState(null);
   const [downloadError, setDownloadError] = useState("");
@@ -251,6 +254,11 @@ export default function AdminTaxBilling() {
     );
   });
 
+  const totalPages = Math.max(1, Math.ceil(filteredInvoices.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pageStart = (currentPage - 1) * PAGE_SIZE;
+  const pagedInvoices = filteredInvoices.slice(pageStart, pageStart + PAGE_SIZE);
+
   return (
     <div className="space-y-6 pb-8 max-w-[1600px] mx-auto">
       {/* Header */}
@@ -400,7 +408,7 @@ export default function AdminTaxBilling() {
                   type="text"
                   placeholder="Search invoice or booking..."
                   value={searchTerm}
-                  onChange={(e) => setSearchTerm(e.target.value)}
+                  onChange={(e) => { setSearchTerm(e.target.value); setPage(1); }}
                   className="w-full pl-9 pr-3 py-1.5 border border-gray-300 rounded-lg text-xs focus:ring-2 focus:ring-blue-500 focus:outline-none"
                 />
               </div>
@@ -438,7 +446,7 @@ export default function AdminTaxBilling() {
                         </td>
                       </tr>
                     ) : (
-                      filteredInvoices.map((inv, idx) => (
+                      pagedInvoices.map((inv, idx) => (
                         <tr key={idx} className="border-b border-gray-50 last:border-0 hover:bg-gray-50/70 transition-colors">
                           <td className="py-3.5 px-4 font-medium text-gray-900">
                             <span className="font-mono text-xs bg-gray-100 text-gray-800 px-2 py-0.5 rounded">
@@ -505,6 +513,32 @@ export default function AdminTaxBilling() {
                     )}
                   </tbody>
                 </table>
+                {filteredInvoices.length > PAGE_SIZE && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-t border-gray-100 text-xs text-gray-600">
+                    <span>
+                      Showing {pageStart + 1}-{Math.min(pageStart + PAGE_SIZE, filteredInvoices.length)} of {filteredInvoices.length}
+                    </span>
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => setPage(currentPage - 1)}
+                        disabled={currentPage === 1}
+                        className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        Prev
+                      </button>
+                      <span className="px-2">Page {currentPage} / {totalPages}</span>
+                      <button
+                        type="button"
+                        onClick={() => setPage(currentPage + 1)}
+                        disabled={currentPage === totalPages}
+                        className="px-3 py-1.5 rounded-lg border border-gray-300 bg-white hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed"
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -518,7 +552,7 @@ export default function AdminTaxBilling() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <form
             onSubmit={handleCreateInvoice}
-            className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto show-scrollbar overscroll-contain"
+            className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto show-scrollbar overscroll-contain" data-lenis-prevent
           >
             <div className="flex items-center justify-between p-4 border-b border-gray-100 bg-gray-50/50">
               <span className="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
@@ -647,7 +681,7 @@ export default function AdminTaxBilling() {
       {/* Bin Modal */}
       {showBin && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto show-scrollbar overscroll-contain">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] overflow-y-auto show-scrollbar overscroll-contain" data-lenis-prevent>
             <div className="flex items-center justify-between p-4 border-b border-gray-100 bg-gray-50/50">
               <div>
                 <span className="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
@@ -734,7 +768,7 @@ export default function AdminTaxBilling() {
       {/* Invoice Viewer / Print Modal */}
       {selectedInvoice && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-2xl shadow-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto show-scrollbar overscroll-contain">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-xl w-full max-h-[90vh] overflow-y-auto show-scrollbar overscroll-contain" data-lenis-prevent>
             {/* Modal Actions */}
             <div className="flex items-center justify-between p-4 border-b border-gray-100 bg-gray-50/50">
               <span className="text-sm font-semibold text-gray-700 flex items-center gap-1.5">
