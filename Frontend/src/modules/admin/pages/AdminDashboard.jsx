@@ -38,9 +38,11 @@ export default function AdminDashboard() {
       if (dashStats.status === "fulfilled") setStats(dashStats.value);
       if (dashCharts.status === "fulfilled") setCharts(dashCharts.value);
       
-      if (bookingsRes.status === "fulfilled" && Array.isArray(bookingsRes.value)) {
-        setRecentBookings(bookingsRes.value.slice(0, 5).map(b => ({
-          id: b._id ? b._id.substring(0, 8).toUpperCase() : (b.id || "BK-001"),
+      // adminService.getBookings / getUsers resolve to { items, meta }, not a bare array.
+      if (bookingsRes.status === "fulfilled") {
+        const bookingList = Array.isArray(bookingsRes.value) ? bookingsRes.value : (bookingsRes.value?.items || []);
+        setRecentBookings(bookingList.slice(0, 5).map(b => ({
+          id: b.bookingId || (b._id ? b._id.substring(0, 8).toUpperCase() : (b.id || "-")),
           user: b.user?.fullName || b.user?.name || "Customer",
           scooty: b.vehicle?.name || b.vehicleName || "EV Scooty",
           status: b.status || "CONFIRMED",
@@ -49,12 +51,12 @@ export default function AdminDashboard() {
       }
 
       if (usersRes.status === "fulfilled") {
-        const userList = Array.isArray(usersRes.value) ? usersRes.value : (usersRes.value?.users || []);
+        const userList = Array.isArray(usersRes.value) ? usersRes.value : (usersRes.value?.items || usersRes.value?.users || []);
         setRecentUsers(userList.slice(0, 5).map(u => ({
           id: u._id ? u._id.substring(0, 8).toUpperCase() : (u.id || "USR-01"),
           name: u.fullName || u.name || "User",
           joinDate: u.createdAt ? new Date(u.createdAt).toLocaleDateString() : "Recently",
-          status: u.isActive !== false ? "Verified" : "Pending"
+          status: u.isVerified ? "Verified" : "Pending"
         })));
       }
       
