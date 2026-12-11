@@ -95,7 +95,7 @@ const BILLABLE_BOOKING_STATUSES = [
   'COMPLETED',
 ];
 
-const BOOKING_INVOICE_FIELDS = 'bookingId user vehicle rentalBase serviceFee platformFee taxAmount '
+const BOOKING_INVOICE_FIELDS = 'bookingId user vehicle rentalBase serviceFee platformFee taxAmount securityDeposit '
   + 'totalAmount paymentMethod status createdAt extensions lateFee startDate endDate baseEndDate '
   + 'actualPickupAt actualReturnAt tripEndsAt assignedPlateNumber';
 
