@@ -5,6 +5,7 @@ const { Schema } = mongoose;
 export const ZOHO_ENTITIES = [
   'CONTACT', 'VENDOR', 'INVOICE', 'CREDIT_NOTE',
   'PAYMENT', 'DEPOSIT', 'DEPOSIT_REFUND', 'EXPENSE',
+  'MANUAL_INVOICE', 'MANUAL_PAYMENT',
 ];
 export const ZOHO_SYNC_STATUSES = ['PENDING', 'SYNCED', 'FAILED', 'SKIPPED'];
 

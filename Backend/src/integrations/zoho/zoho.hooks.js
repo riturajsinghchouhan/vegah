@@ -6,6 +6,7 @@ import * as client from './zoho.client.js';
 import * as invoices from './zoho.invoices.js';
 import * as payments from './zoho.payments.js';
 import * as expenses from './zoho.expenses.js';
+import * as manual from './zoho.manual.js';
 
 /**
  * Where business events reach Zoho.
@@ -124,7 +125,13 @@ export const onDepositRefunded = guard('onDepositRefunded', async ({ booking, am
   }));
 });
 
-export const onExpenseRecorded = guard('onExpenseRecorded', async (expense) => {
+/** An admin created an invoice by hand: file it, and settle it when it was marked Paid. */
+export const onManualInvoiceCreated = guard('onManualInvoiceCreated', async (invoice) => {
+  await push(`manual invoice ${invoice.invoiceId}`, () => manual.pushManualInvoice(invoice));
+  await push(`manual invoice payment ${invoice.invoiceId}`, () => manual.pushManualPayment(invoice));
+});
+
+export const onExpenseRecorded =guard('onExpenseRecorded', async (expense) => {
   await push('expense', () => expenses.pushExpense(expense));
 });
 

@@ -4,6 +4,7 @@ import Booking from '../../models/Booking.js';
 import Refund from '../../models/Refund.js';
 import Invoice, { INVOICE_STATUSES, INVOICE_PAYMENT_MODES } from '../../models/Invoice.js';
 import * as settingsService from '../settings/settings.service.js';
+import * as zohoHooks from '../../integrations/zoho/zoho.hooks.js';
 import { buildBookingInvoices } from '../bookings/bookings.service.js';
 import { BadRequestError, NotFoundError } from '../../utils/errors.js';
 
@@ -412,6 +413,8 @@ export const createInvoice = async (body = {}, adminId) => {
     notes: String(body.notes || '').trim(),
     createdBy: adminId || null,
   });
+
+  await zohoHooks.onManualInvoiceCreated(invoice);
 
   return toInvoiceView(invoice);
 };

@@ -33,13 +33,13 @@ const PAYMENT_MODE = {
   WALLET: 'others',
 };
 
-const zohoModeOf = (method) => PAYMENT_MODE[String(method || '').toUpperCase()] || 'others';
+export const zohoModeOf = (method) => PAYMENT_MODE[String(method || '').toUpperCase()] || 'others';
 
 /**
  * Which Zoho account the money landed in. Cash collected at a hub is not in the
  * bank yet, and wallet credit never was, so neither may be booked to bank.
  */
-const depositAccountFor = (method, config) => {
+export const depositAccountFor = (method, config) => {
   const normalised = String(method || '').toUpperCase();
   if (normalised === 'CASH') return config.accounts?.cash;
   if (normalised === 'WALLET') return config.accounts?.wallet || config.accounts?.bank;

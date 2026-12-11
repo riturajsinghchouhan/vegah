@@ -46,7 +46,7 @@ const buildLineItems = (document, config, isInterState) => document.lineItems.ma
   return line;
 });
 
-const buildPayload = (document, customerId, config) => {
+export const buildPayload = (document, customerId, config) => {
   // The same rule the ledger used when it split this document's tax, so the
   // Zoho copy cannot land under a different head than the original.
   const isInterState = isInterStateSupply({
@@ -107,8 +107,8 @@ const ROUND_OFF_LIMIT = 1;
  *
  * Only an invoice nothing has been paid against yet is adjusted.
  */
-export const alignInvoiceTotal = async (document) => {
-  const record = await ZohoSync.findOne({ entity: 'INVOICE', localId: String(document._id) });
+export const alignInvoiceTotal = async (document, { entity = 'INVOICE' } = {}) => {
+  const record = await ZohoSync.findOne({ entity, localId: String(document._id) });
   if (!record?.zohoId) throw new BadRequestError(`Invoice ${document.invoiceNumber} is not in Zoho yet`);
 
   const { invoice } = await client.get(`/invoices/${record.zohoId}`);

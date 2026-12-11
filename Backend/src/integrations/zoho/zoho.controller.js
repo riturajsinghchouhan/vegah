@@ -9,6 +9,7 @@ import * as customers from './zoho.customers.js';
 import * as invoices from './zoho.invoices.js';
 import * as payments from './zoho.payments.js';
 import * as expenses from './zoho.expenses.js';
+import * as manual from './zoho.manual.js';
 
 /**
  * Whether the integration can actually run, and what is still missing.
@@ -106,7 +107,10 @@ export const pushPending = async (req, res, next) => {
 
     const runners = {
       customers: () => customers.syncPendingCustomers({ limit }),
-      invoices: () => invoices.pushPending({ limit }),
+      invoices: async () => ({
+        ...(await invoices.pushPending({ limit })),
+        manual: await manual.pushPendingManual({ limit }),
+      }),
       payments: () => payments.pushPendingPayments({ limit }),
       expenses: () => expenses.pushPendingExpenses({ limit }),
     };
@@ -138,6 +142,8 @@ export const retryRecord = async (req, res, next) => {
       INVOICE: () => invoices.pushDocument(record.localId, { force: true }),
       CREDIT_NOTE: () => invoices.pushDocument(record.localId, { force: true }),
       PAYMENT: () => payments.pushPayment(record.localId, { force: true }),
+      MANUAL_INVOICE: () => manual.pushManualInvoice(record.localId, { force: true }),
+      MANUAL_PAYMENT: () => manual.pushManualPayment(record.localId, { force: true }),
       DEPOSIT: () => payments.pushDeposit(record.localId, { force: true }),
       EXPENSE: () => expenses.pushExpense(record.localId, { allowUpdate: true }),
     };
