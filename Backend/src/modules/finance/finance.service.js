@@ -136,6 +136,7 @@ const bookingInvoiceRows = (booking, { gstRateNum, rootId, date, paymentMethod, 
     lineItems: invoice.lineItems,
     serviceFee: invoice.serviceFee,
     platformFee: invoice.part === 'BASE' ? (invoice.platformFee || platformFeeDefault || 0) : 0,
+    securityDeposit: invoice.securityDeposit || 0,
     gstRate: `${gstRateNum}%`,
     status: invoice.part === 'BASE'
       ? isPaid(invoice)
@@ -282,6 +283,7 @@ const toInvoiceView = (doc) => ({
   taxAmount: doc.taxAmount,
   serviceFee: doc.serviceFee,
   platformFee: doc.platformFee,
+  securityDeposit: doc.securityDeposit || 0,
   gstRate: doc.gstRate,
   status: doc.status,
   paymentMethod: doc.paymentMethod,
@@ -369,6 +371,7 @@ export const createInvoice = async (body = {}, adminId) => {
   if (baseAmount <= 0) throw new BadRequestError('Base amount must be greater than 0');
   const serviceFee = toAmount(body.serviceFee, 'Service fee');
   const platformFee = toAmount(body.platformFee, 'Platform fee');
+  const securityDeposit = toAmount(body.securityDeposit, 'Security deposit');
 
   let gstRateNum = body.gstRate;
   if (gstRateNum === undefined || gstRateNum === null || gstRateNum === '') {
@@ -380,7 +383,8 @@ export const createInvoice = async (body = {}, adminId) => {
 
   const taxable = baseAmount + serviceFee + platformFee;
   const taxAmount = Math.round(taxable * gstRateNum) / 100;
-  const totalAmount = Math.round((taxable + taxAmount) * 100) / 100;
+  // The deposit is refundable and carries no GST, so it is added after the tax.
+  const totalAmount = Math.round((taxable + taxAmount + securityDeposit) * 100) / 100;
 
   const status = INVOICE_STATUSES.includes(body.status) ? body.status : 'Paid';
   const paymentMethod = INVOICE_PAYMENT_MODES.includes(body.paymentMethod) ? body.paymentMethod : 'CASH';
@@ -405,6 +409,7 @@ export const createInvoice = async (body = {}, adminId) => {
     baseAmount,
     serviceFee,
     platformFee,
+    securityDeposit,
     taxAmount,
     totalAmount,
     gstRate: `${gstRateNum}%`,

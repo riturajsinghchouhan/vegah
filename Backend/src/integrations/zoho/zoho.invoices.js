@@ -67,6 +67,18 @@ export const buildPayload = (document, customerId, config) => {
     notes: document.documentType === 'CREDIT_NOTE' ? (document.reason || '') : '',
   };
 
+  // A refundable deposit billed on the invoice itself: a line with no tax id,
+  // because it is not a supply and attracts no GST.
+  if (document.depositLine > 0) {
+    payload.line_items.push({
+      name: 'Security Deposit (refundable)',
+      description: 'Refundable security deposit, not subject to GST',
+      rate: document.depositLine,
+      quantity: 1,
+      unit: 'nos',
+    });
+  }
+
   if (document.customer?.gstin) payload.gst_no = document.customer.gstin;
 
   if (document.discountAmount > 0) {

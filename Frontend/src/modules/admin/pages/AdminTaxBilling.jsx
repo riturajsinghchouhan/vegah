@@ -13,6 +13,7 @@ const EMPTY_INVOICE_FORM = {
   baseAmount: "",
   serviceFee: "",
   platformFee: "",
+  securityDeposit: "",
   gstRate: "",
   paymentMethod: "CASH",
   status: "Paid",
@@ -209,7 +210,8 @@ export default function AdminTaxBilling() {
   const toNum = (v) => Number(v) || 0;
   const previewTaxable = toNum(createForm.baseAmount) + toNum(createForm.serviceFee) + toNum(createForm.platformFee);
   const previewTax = Math.round(previewTaxable * toNum(createForm.gstRate)) / 100;
-  const previewTotal = Math.round((previewTaxable + previewTax) * 100) / 100;
+  const previewDeposit = toNum(createForm.securityDeposit);
+  const previewTotal = Math.round((previewTaxable + previewTax + previewDeposit) * 100) / 100;
 
   const handleCreateInvoice = async (e) => {
     e.preventDefault();
@@ -241,6 +243,17 @@ export default function AdminTaxBilling() {
       setSaving(false);
     }
   };
+
+  // Everything GST is charged on: the rent and the fees. The deposit is not part of it.
+  const taxableValue = selectedInvoice
+    ? Math.round((
+      (selectedInvoice.lineItems?.length
+        ? selectedInvoice.lineItems.reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
+        : Number(selectedInvoice.baseAmount) || 0)
+      + (Number(selectedInvoice.serviceFee) || 0)
+      + (Number(selectedInvoice.platformFee) || 0)
+    ) * 100) / 100
+    : 0;
 
   const invoices = taxData?.invoices || [];
   const filteredInvoices = invoices.filter((inv) => {
@@ -425,13 +438,15 @@ export default function AdminTaxBilling() {
                     {downloadError}
                   </p>
                 )}
-                <table className="w-full text-left border-collapse min-w-[750px]">
+                <table className="w-full text-left border-collapse min-w-[950px]">
                   <thead>
                     <tr className="bg-gray-800 text-xs text-white uppercase tracking-wider">
                       <th className="py-3 px-4 font-semibold">Invoice ID</th>
                       <th className="py-3 px-4 font-semibold">Customer / Booking</th>
-                      <th className="py-3 px-4 font-semibold text-right">Base Fare</th>
+                      <th className="py-3 px-4 font-semibold text-right">Rent</th>
+                      <th className="py-3 px-4 font-semibold text-right">Fees</th>
                       <th className="py-3 px-4 font-semibold text-right">GST ({settings.gstRate || 18}%)</th>
+                      <th className="py-3 px-4 font-semibold text-right">Deposit</th>
                       <th className="py-3 px-4 font-semibold text-right">Total</th>
                       <th className="py-3 px-4 font-semibold">Date</th>
                       <th className="py-3 px-4 font-semibold">Status</th>
@@ -441,7 +456,7 @@ export default function AdminTaxBilling() {
                   <tbody className="text-sm">
                     {filteredInvoices.length === 0 ? (
                       <tr>
-                        <td colSpan="8" className="text-center py-10 text-gray-500">
+                        <td colSpan="10" className="text-center py-10 text-gray-500">
                           {searchTerm ? "No matching invoices found" : "No invoices generated yet"}
                         </td>
                       </tr>
@@ -465,7 +480,11 @@ export default function AdminTaxBilling() {
                             )}
                           </td>
                           <td className="py-3.5 px-4 text-right text-gray-600 font-mono">₹{inv.baseAmount}</td>
+                          <td className="py-3.5 px-4 text-right text-gray-600 font-mono">
+                            ₹{Math.round(((Number(inv.serviceFee) || 0) + (Number(inv.platformFee) || 0)) * 100) / 100}
+                          </td>
                           <td className="py-3.5 px-4 text-right text-gray-500 font-mono">₹{inv.taxAmount}</td>
+                          <td className="py-3.5 px-4 text-right text-gray-600 font-mono">₹{inv.securityDeposit || 0}</td>
                           <td className="py-3.5 px-4 text-right font-bold text-gray-900 font-mono">₹{inv.totalAmount}</td>
                           <td className="py-3.5 px-4 text-gray-500 text-xs">
                             {inv.date ? new Date(inv.date).toLocaleDateString("en-IN", { day: '2-digit', month: 'short', year: 'numeric' }) : "-"}
@@ -617,7 +636,7 @@ export default function AdminTaxBilling() {
                 <input value={createForm.description} onChange={setField("description")} placeholder="Vehicle Base Rental" className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Base Amount (₹) <span className="text-rose-500">*</span></label>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Rent Amount (₹) <span className="text-rose-500">*</span></label>
                 <input type="number" min="0" step="0.01" value={createForm.baseAmount} onChange={setField("baseAmount")} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" required />
               </div>
               <div>
@@ -631,6 +650,10 @@ export default function AdminTaxBilling() {
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Platform Fee (₹)</label>
                 <input type="number" min="0" step="0.01" value={createForm.platformFee} onChange={setField("platformFee")} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Security Deposit (₹) <span className="text-rose-500">*</span></label>
+                <input type="number" min="0" step="0.01" value={createForm.securityDeposit} onChange={setField("securityDeposit")} placeholder="Refundable, no GST (0 if none)" required className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Payment Method</label>
@@ -653,6 +676,7 @@ export default function AdminTaxBilling() {
               <div className="sm:col-span-2 rounded-lg bg-gray-50 border border-gray-200 p-3 text-sm flex flex-wrap justify-between gap-2">
                 <span className="text-gray-600">Taxable: <span className="font-mono">₹{previewTaxable.toFixed(2)}</span></span>
                 <span className="text-gray-600">GST: <span className="font-mono">₹{previewTax.toFixed(2)}</span></span>
+                <span className="text-gray-600">Deposit: <span className="font-mono">₹{previewDeposit.toFixed(2)}</span></span>
                 <span className="font-bold text-gray-900">Total: <span className="font-mono text-blue-600">₹{previewTotal.toFixed(2)}</span></span>
               </div>
             </div>
@@ -891,10 +915,29 @@ export default function AdminTaxBilling() {
                         <td className="py-2 px-3 text-right font-mono text-gray-800">₹{selectedInvoice.platformFee}</td>
                       </tr>
                     )}
+                    <tr className="bg-gray-50/60 font-semibold">
+                      <td className="py-2 px-3 text-gray-800">Taxable value</td>
+                      <td className="py-2 px-3 text-right font-mono text-gray-800">₹{taxableValue}</td>
+                    </tr>
                     <tr>
                       <td className="py-2 px-3 text-gray-800">GST ({selectedInvoice.gstRate || `${settings.gstRate}%`})</td>
                       <td className="py-2 px-3 text-right font-mono text-gray-800">₹{selectedInvoice.taxAmount}</td>
                     </tr>
+                    {selectedInvoice.securityDeposit > 0 && (
+                      <tr className="bg-gray-50/60 font-semibold">
+                        <td className="py-2 px-3 text-gray-800">Rent + GST</td>
+                        <td className="py-2 px-3 text-right font-mono text-gray-800">₹{Math.round((taxableValue + (Number(selectedInvoice.taxAmount) || 0)) * 100) / 100}</td>
+                      </tr>
+                    )}
+                    {selectedInvoice.securityDeposit > 0 && (
+                      <tr>
+                        <td className="py-2 px-3 text-gray-800">
+                          Security Deposit
+                          <span className="ml-2 text-[10px] text-gray-500">(refundable, no GST)</span>
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono text-gray-800">₹{selectedInvoice.securityDeposit}</td>
+                      </tr>
+                    )}
                   </tbody>
                   <tfoot className="bg-gray-50 border-t border-gray-200">
                     <tr className="font-bold text-gray-900 text-sm">

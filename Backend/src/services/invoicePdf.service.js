@@ -63,18 +63,45 @@ export const streamInvoicePdf = (invoice, res) => {
   doc.moveTo(left, doc.y).lineTo(right, doc.y).strokeColor('#ddd').stroke();
   doc.moveDown(0.8);
 
+  const section = (title) => {
+    doc.font('Helvetica-Bold').fontSize(9).fillColor('#888').text(title.toUpperCase(), left, doc.y);
+    doc.moveDown(0.4);
+  };
+  const rule = () => {
+    doc.moveTo(left, doc.y).lineTo(right, doc.y).strokeColor('#ddd').stroke();
+    doc.moveDown(0.8);
+  };
+
   // Anything without a breakdown still prints as one rental row.
   const lineItems = Array.isArray(invoice.lineItems) && invoice.lineItems.length
     ? invoice.lineItems
     : [{ label: 'Rental charges', amount: invoice.baseAmount }];
+  const deposit = Number(invoice.securityDeposit) || 0;
+  const round2 = (n) => Math.round(n * 100) / 100;
+  const taxable = round2(
+    lineItems.reduce((sum, item) => sum + (Number(item.amount) || 0), 0)
+    + (Number(invoice.serviceFee) || 0) + (Number(invoice.platformFee) || 0)
+  );
+
+  // Taxable charges first, then the tax on them, then the deposit on its own:
+  // the deposit is refundable and never part of what GST is worked out on.
+  section('Rental charges (taxable)');
   lineItems.forEach((item) => row(item.label || 'Rental charges', inr(item.amount)));
   if (invoice.serviceFee) row('Service fee', inr(invoice.serviceFee));
   if (invoice.platformFee) row('Platform fee', inr(invoice.platformFee));
+  row('Taxable value', inr(taxable), true);
   row(`GST ${invoice.gstRate || ''}`.trim(), inr(invoice.taxAmount));
+  if (deposit > 0) row('Rent + GST', inr(round2(taxable + (Number(invoice.taxAmount) || 0))), true);
 
-  doc.moveTo(left, doc.y).lineTo(right, doc.y).strokeColor('#ddd').stroke();
-  doc.moveDown(0.8);
-  row('Total', inr(invoice.totalAmount), true);
+  if (deposit > 0) {
+    doc.moveDown(0.4);
+    rule();
+    section('Refundable (not taxable)');
+    row('Security deposit (no GST, refundable)', inr(deposit));
+  }
+
+  rule();
+  row(invoice.status === 'Unpaid' ? 'Total due' : 'Total paid', inr(invoice.totalAmount), true);
 
   doc.moveDown(3).font('Helvetica').fontSize(9).fillColor('#888')
     .text('This is a computer generated invoice and does not require a signature.', { align: 'center' });

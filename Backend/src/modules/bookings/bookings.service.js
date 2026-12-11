@@ -1783,7 +1783,14 @@ export const buildBookingInvoices = (booking, gstRateNum) => {
 
   // --- the original rental ---
   const extensionsTotal = round2(extensions.reduce((sum, ext) => sum + (ext.amount || 0), 0));
-  const baseTotal = round2(Math.max(0, (booking.totalAmount || 0) - extensionsTotal));
+  // The security deposit is collected with the rental but is not a supply: it
+  // carries no GST and is returned, so it is kept out of the taxable figures
+  // and shown on its own line.
+  const securityDeposit = round2(Math.max(0, Number(booking.securityDeposit) || 0));
+  const serviceFee = booking.serviceFee || 0;
+  const platformFee = booking.platformFee || 0;
+  const chargesTotal = round2(Math.max(0, (booking.totalAmount || 0) - extensionsTotal - securityDeposit));
+  const baseTotal = round2(chargesTotal + securityDeposit);
 
   // `rentalBase` and `taxAmount` are written once, when the booking is created,
   // so they are the original rental's own figures - preferred over re-deriving
@@ -1791,10 +1798,14 @@ export const buildBookingInvoices = (booking, gstRateNum) => {
   const storedBase = Number(booking.rentalBase) || 0;
   const storedTax = Number(booking.taxAmount) || 0;
   const storedReconciles = storedBase > 0 && storedTax > 0
-    && Math.abs(storedBase + storedTax - baseTotal) < 1;
-  const baseSplit = storedReconciles
-    ? { baseAmount: round2(baseTotal - storedTax), taxAmount: storedTax }
-    : splitInclusiveAmount(baseTotal, gstRateNum);
+    && Math.abs(storedBase + serviceFee + platformFee + storedTax - chargesTotal) < 1;
+  const taxAmount = storedReconciles ? storedTax : splitInclusiveAmount(chargesTotal, gstRateNum).taxAmount;
+  // What is left of the charges once tax and the fees (shown as their own rows)
+  // are taken off is the rent itself.
+  const baseSplit = {
+    baseAmount: round2(Math.max(0, chargesTotal - taxAmount - serviceFee - platformFee)),
+    taxAmount,
+  };
 
   const baseTo = booking.baseEndDate || extensions[0]?.periodFrom || extensions[0]?.at || liveDeadline;
 
@@ -1811,8 +1822,9 @@ export const buildBookingInvoices = (booking, gstRateNum) => {
     baseAmount: baseSplit.baseAmount,
     taxAmount: baseSplit.taxAmount,
     lineItems: [{ label: 'Rental charges', amount: baseSplit.baseAmount }],
-    serviceFee: booking.serviceFee || 0,
-    platformFee: booking.platformFee || 0,
+    serviceFee,
+    platformFee,
+    securityDeposit,
     paymentMethod: booking.paymentMethod || 'CASH',
     unpaidCash: false,
   }];

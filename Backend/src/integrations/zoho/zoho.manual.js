@@ -110,6 +110,7 @@ const asDocument = (invoice, config) => {
     placeOfSupply: config.supplierStateCode,
     gstTreatment: 'consumer',
     totalAmount: invoice.totalAmount,
+    depositLine: round(invoice.securityDeposit),
     discountAmount: 0,
     lineItems,
   };

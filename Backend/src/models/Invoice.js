@@ -30,6 +30,8 @@ const invoiceSchema = new Schema({
   baseAmount: { type: Number, min: 0, default: 0 },
   serviceFee: { type: Number, min: 0, default: 0 },
   platformFee: { type: Number, min: 0, default: 0 },
+  // Refundable and outside GST; included in totalAmount but not in taxAmount.
+  securityDeposit: { type: Number, min: 0, default: 0 },
   taxAmount: { type: Number, min: 0, default: 0 },
   totalAmount: { type: Number, min: 0, default: 0 },
   gstRate: { type: String, default: '' },
