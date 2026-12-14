@@ -129,6 +129,11 @@ export const adminSidebarMenu = [
           },
           {
             type: "link",
+            label: "Deposit Pay Later",
+            path: "/admin/bookings?depositStatus=pay_later_due",
+          },
+          {
+            type: "link",
             label: "Pending Approvals",
             path: "/admin/bookings?status=pending_approval",
           }

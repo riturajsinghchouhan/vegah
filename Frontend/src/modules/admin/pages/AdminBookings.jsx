@@ -23,6 +23,18 @@ const isCodBooking = (booking) => (booking?.paymentMethod || '').toUpperCase() =
 const isCodAwaitingApproval = (booking) =>
   isCodBooking(booking) && NEEDS_APPROVAL_STATUSES.includes(booking?.status);
 
+// A deposit the rider chose to pay after pickup and still owes.
+const isDepositOwed = (b) => Boolean(b?.depositPayLater) && !b?.depositPaidAt;
+const fmtShortDate = (value) => (value
+  ? new Date(value).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })
+  : null);
+const depositLabel = (b) => {
+  const amount = `₹${b.securityDeposit || b.pricing?.securityDeposit || 0}`;
+  if (!isDepositOwed(b)) return amount;
+  const due = fmtShortDate(b.depositDueAt);
+  return `${amount} · pay later${due ? ` (due ${due})` : ''}`;
+};
+
 // The list response no longer carries the multi-MB base64 KYC images (it was
 // 15MB for 8 rows and timed out). Open the modal straight away from the row we
 // already have, then pull the full record in for the document previews.
@@ -474,7 +486,7 @@ export default function AdminBookings() {
           <div className="flex items-center gap-2">
             <Filter size={16} className="text-blue-600" />
             <span>
-              Active Filter: <strong>{depositStatus === 'pending_collection' ? 'Deposit Collection Pending' : statusParam === 'pending_approval' ? 'Pending Approval' : (depositStatus || statusParam)}</strong> ({bookings.length} found)
+              Active Filter: <strong>{depositStatus === 'pending_collection' ? 'Deposit Collection Pending' : depositStatus === 'pay_later_due' ? 'Deposit Pay Later - Unpaid' : statusParam === 'pending_approval' ? 'Pending Approval' : (depositStatus || statusParam)}</strong> ({bookings.length} found)
             </span>
           </div>
           <button 
@@ -756,7 +768,7 @@ function AllBookingsTable({ allBookings, onApprove, onReject, onConfirmPickup, a
     },
     financials: { 
       amount: `₹${b.totalAmount || b.amount || b.pricing?.total || 0}`, 
-      deposit: `₹${b.securityDeposit || b.pricing?.securityDeposit || 0}`,
+      deposit: depositLabel(b),
       status: b.depositStatus || b.paymentStatus || 'Pending' 
     },
     isCod: isCodBooking(b),
@@ -1021,6 +1033,24 @@ const fmtDateTime = (value) => {
 // the overdue rentals and the live sub-views would only lead back out of it.
 function LiveRentalsTable({ allBookings, ops, onSelectOps, onConfirmReturn, onRejectReturn, actionLoading, onEdit, onDataChanged, showSubTabs = true }) {
   const [selectedRental, setSelectedRental] = useState(null);
+  const [collectingDeposit, setCollectingDeposit] = useState(false);
+
+  // The rider deferred the deposit and has handed it over in cash at the hub.
+  const handleCollectDeposit = async (rental) => {
+    const targetId = rental?.raw?._id || rental?.raw?.id;
+    if (!targetId || collectingDeposit) return;
+    if (!window.confirm(`Mark the ₹${rental.raw?.securityDeposit || 0} security deposit for ${rental.id} as collected in cash?`)) return;
+    try {
+      setCollectingDeposit(true);
+      await adminService.collectDepositInCash(targetId);
+      setSelectedRental(null);
+      onDataChanged?.();
+    } catch (err) {
+      alert(err?.response?.data?.message || 'Could not record the deposit');
+    } finally {
+      setCollectingDeposit(false);
+    }
+  };
   const [searchTerm, setSearchTerm] = useState("");
   // bookingId -> { lat, lng, accuracy, updatedAt } reported back over the socket
   const [liveLocations, setLiveLocations] = useState({});
@@ -1141,7 +1171,7 @@ function LiveRentalsTable({ allBookings, ops, onSelectOps, onConfirmReturn, onRe
       : 'N/A',
     financials: {
       amount: `₹${b.totalAmount || b.amount || b.pricing?.total || 0}`,
-      deposit: `₹${b.securityDeposit || b.pricing?.securityDeposit || 0}`,
+      deposit: depositLabel(b),
       lateFee: b.lateFee || 0,
       status: b.depositStatus || b.paymentStatus || 'Pending',
     },
@@ -1461,6 +1491,25 @@ function LiveRentalsTable({ allBookings, ops, onSelectOps, onConfirmReturn, onRe
               <div className="text-right"><strong className="text-gray-900 block">Deposit</strong> {selectedRental.financials.deposit}</div>
             </div>
 
+            {isDepositOwed(selectedRental.raw) && (
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between bg-amber-50 p-4 rounded-xl border border-amber-200">
+                <div className="text-sm text-amber-900">
+                  <strong className="block">Security deposit not paid yet</strong>
+                  The rider chose to pay it after pickup
+                  {selectedRental.raw.depositDueAt ? `, due by ${fmtDateTime(selectedRental.raw.depositDueAt)}` : ''}.
+                  An online or wallet rider pays from the app; record it here if they paid cash at the hub.
+                </div>
+                <Button
+                  onClick={() => handleCollectDeposit(selectedRental)}
+                  disabled={collectingDeposit}
+                  className="shrink-0 bg-amber-600 hover:bg-amber-700 text-white"
+                >
+                  <Banknote size={16} className="mr-1.5" />
+                  {collectingDeposit ? 'Saving...' : 'Deposit collected (cash)'}
+                </Button>
+              </div>
+            )}
+
             <BookingSwapsSection bookingId={selectedRental.raw?._id || selectedRental.raw?.id} />
 
             {selectedRental.raw?.kycDocuments && (selectedRental.raw.kycDocuments.aadharFile || selectedRental.raw.kycDocuments.licenseFile || selectedRental.raw.kycDocuments.userPhotoFile) && (
@@ -1534,7 +1583,7 @@ function UpcomingPickupsTable({ allBookings, onApprove, onReject, onConfirmPicku
     },
     financials: { 
       amount: `₹${b.totalAmount || b.amount || b.pricing?.total || 0}`, 
-      deposit: `₹${b.securityDeposit || b.pricing?.securityDeposit || 0}`,
+      deposit: depositLabel(b),
       depositStatus: b.depositStatus || b.paymentStatus || 'Pending', 
       paymentStatus: b.paymentStatus || 'Pending' 
     },

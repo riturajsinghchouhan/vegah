@@ -10,6 +10,7 @@ import { handleStatusTransition } from '../bookings/bookings.service.js';
 import { BOOKING_STATUS } from '../bookings/bookings.constants.js';
 import * as ledgerHooks from '../ledger/hooks.js';
 import * as cod from '../settings/cod.js';
+import { bookingChargeAmount } from '../bookings/deposit.utils.js';
 
 // Booking states that still accept a payment attempt.
 const PAYABLE_BOOKING_STATUSES = [
@@ -58,6 +59,10 @@ export const initiatePayment = async (bookingId, userId, method = 'UPI') => {
 
   await assertNotAlreadyPaid(booking._id);
 
+  // The full total, or the total less the deposit when the rider is paying
+  // the deposit later.
+  const amount = bookingChargeAmount(booking);
+
   const razorpay = getRazorpayInstance();
 
   let razorpayOrderId = null;
@@ -66,7 +71,7 @@ export const initiatePayment = async (bookingId, userId, method = 'UPI') => {
   if (razorpay) {
     // Create Razorpay Order
     const order = await razorpay.orders.create({
-      amount: Math.round(booking.totalAmount * 100), // Amount in paise
+      amount: Math.round(amount * 100), // Amount in paise
       currency: 'INR',
       receipt: booking.bookingId,
       notes: { bookingId: booking._id.toString(), userId },
@@ -78,7 +83,7 @@ export const initiatePayment = async (bookingId, userId, method = 'UPI') => {
   // Create a Payment record
   const payment = await Payment.create({
     booking: booking._id,
-    amount: booking.totalAmount,
+    amount,
     method,
     status: 'INITIATED',
     razorpayOrderId,
@@ -92,7 +97,7 @@ export const initiatePayment = async (bookingId, userId, method = 'UPI') => {
     payment,
     razorpayOrderId,
     razorpayKeyId,
-    amount: booking.totalAmount,
+    amount,
     currency: 'INR',
     bookingId: booking.bookingId,
   };
@@ -171,10 +176,17 @@ export const payWithCash = async (bookingId, userId) => {
   // switch was thrown is still allowed through.
   await cod.assertBookingPayableInCash(booking);
 
+  const amount = bookingChargeAmount(booking);
   const existing = await Payment.findOne({ booking: booking._id, method: 'CASH', status: 'PENDING' });
+  // A retried checkout may have switched between paying in full and deferring
+  // the deposit, so a pending row follows the booking's current amount.
+  if (existing && existing.amount !== amount) {
+    existing.amount = amount;
+    await existing.save();
+  }
   const payment = existing || await Payment.create({
     booking: booking._id,
-    amount: booking.totalAmount,
+    amount,
     method: 'CASH',
     status: 'PENDING', // settled by the admin at handover
     idempotencyKey: `pay-cash-${booking._id}`,
@@ -204,6 +216,8 @@ export const payWithWallet = async (bookingId, userId) => {
 
   await assertNotAlreadyPaid(booking._id);
 
+  const amount = bookingChargeAmount(booking);
+
   // Claim the payment BEFORE touching the wallet. The key is stable per booking,
   // so the unique index on idempotencyKey is what actually stops two concurrent
   // taps from both debiting. Debiting first (as this used to) meant a second call
@@ -212,7 +226,7 @@ export const payWithWallet = async (bookingId, userId) => {
   try {
     payment = await Payment.create({
       booking: booking._id,
-      amount: booking.totalAmount,
+      amount,
       method: 'WALLET',
       status: 'INITIATED',
       idempotencyKey: `pay-wallet-${booking._id}`,
@@ -229,21 +243,21 @@ export const payWithWallet = async (bookingId, userId) => {
     wallet = await Wallet.create({ user: userId, balance: 0 });
   }
 
-  if (wallet.balance < booking.totalAmount) {
+  if (wallet.balance < amount) {
     // Release the claim so the customer can retry once they have topped up.
     await Payment.deleteOne({ _id: payment._id });
-    throw new BadRequestError(`Insufficient wallet balance (₹${wallet.balance}). Booking total is ₹${booking.totalAmount}. Please add funds to your wallet.`);
+    throw new BadRequestError(`Insufficient wallet balance (₹${wallet.balance}). Booking total is ₹${amount}. Please add funds to your wallet.`);
   }
 
   // Deduct amount from wallet
-  wallet.balance -= booking.totalAmount;
+  wallet.balance -= amount;
   await wallet.save();
 
   // Create Wallet Transaction
   const walletTxn = await WalletTransaction.create({
     wallet: wallet._id,
     type: 'DEBIT',
-    amount: booking.totalAmount,
+    amount,
     description: `Paid for Booking #${booking.bookingId}`,
     referenceType: 'BOOKING_PAYMENT',
     referenceId: booking._id,
@@ -259,7 +273,7 @@ export const payWithWallet = async (bookingId, userId) => {
   // Non-blocking: wallet credit already moved, the ledger just records it.
   await ledgerHooks.onBookingPaidFromWallet({
     booking,
-    amount: booking.totalAmount,
+    amount,
     transactionId: walletTxn?._id,
     date: payment.paidAt,
   });

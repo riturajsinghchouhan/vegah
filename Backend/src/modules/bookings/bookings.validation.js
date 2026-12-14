@@ -39,6 +39,9 @@ export const createBookingSchema = {
     pickupLocation: Joi.string().trim().min(1).required(),
     // Recorded on the booking so the hub knows whether cash is due at pickup.
     paymentMethod: Joi.string().valid('ONLINE', 'WALLET', 'CASH').default('ONLINE'),
+    // Pay the rental now and the security deposit later. Only honoured while
+    // the admin switch is on (settings/depositPayLater.js).
+    depositPayLater: Joi.boolean().default(false),
     batteryPackage: Joi.string().valid(BATTERY_PACKAGES.NONE.id, BATTERY_PACKAGES.SINGLE.id, BATTERY_PACKAGES.UNLIMITED.id).default(BATTERY_PACKAGES.SINGLE.id),
     couponCode: Joi.string().allow('', null),
     aadharFile: Joi.string().allow('', null),
@@ -150,7 +153,8 @@ export const listBookingsSchema = {
       return parts.join(',');
     }, 'booking status list'),
     ops: Joi.string().valid(...OPS_FILTERS),
-    depositStatus: Joi.string().valid('pending_collection', 'PENDING', 'COLLECTED', 'REFUNDED'),
+    // `pay_later_due`: deposits riders chose to pay later and have not paid yet.
+    depositStatus: Joi.string().valid('pending_collection', 'pay_later_due', 'PENDING', 'COLLECTED', 'REFUNDED'),
     userId: Joi.string().hex().length(24),
     vehicleId: Joi.string().hex().length(24),
   }),
@@ -175,6 +179,10 @@ export const extensionVerifySchema = {
     razorpaySignature: Joi.string().required(),
   }),
 };
+
+// The rider pays a deferred deposit. The method is not chosen here: it is the
+// one the booking itself was paid with.
+export const depositVerifySchema = extensionVerifySchema;
 
 const timeString = Joi.string().trim().pattern(/^([01]\d|2[0-3]):[0-5]\d$/).messages({
   'string.pattern.base': 'Time must be in HH:mm format',

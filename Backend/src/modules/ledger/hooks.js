@@ -5,6 +5,7 @@ import * as settingsService from '../settings/settings.service.js';
 import * as ledger from './ledger.service.js';
 import * as map from './eventMapping.js';
 import logger from '../../utils/logger.js';
+import { bookingChargeAmount } from '../bookings/deposit.utils.js';
 
 /**
  * Where business events meet the ledger.
@@ -86,9 +87,10 @@ export const onBookingStatusChange = guard('onBookingStatusChange', async (booki
     await post(map.bookingConfirmed(booking), 'E1');
 
     if (booking.paymentMethod === 'CASH') {
+      // Less the deposit when the rider deferred it: that is collected later.
       await post(map.cashCollected({
         booking,
-        amount: booking.totalAmount,
+        amount: bookingChargeAmount(booking),
         collectedAt: booking.actualPickupAt || new Date(),
         collectedBy: booking.pickupConfirmedBy,
       }), 'E5');
@@ -150,6 +152,13 @@ export const onPaymentSucceeded = guard('onPaymentSucceeded', async (payment, bo
 
 export const onBookingPaidFromWallet = guard('onBookingPaidFromWallet', async ({ booking, amount, transactionId, date }) => {
   await post(map.bookingPaidFromWallet({ booking, amount, transactionId, date }), 'E8');
+});
+
+/** A deferred security deposit taken in cash at the hub. */
+export const onDepositCashCollected = guard('onDepositCashCollected', async ({ booking, amount, date, collectedBy }) => {
+  await post(map.cashCollected({
+    booking, amount, collectedAt: date, collectedBy, forDeposit: true,
+  }), 'E5D');
 });
 
 export const onExpenseRecorded = guard('onExpenseRecorded', async (expense) => {

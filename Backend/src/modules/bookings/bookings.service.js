@@ -23,6 +23,8 @@ import {
 import { calculateRentalCost, calculateTotalAmount, deriveHourlyRate } from '../../utils/pricing.js';
 import * as settingsService from '../settings/settings.service.js';
 import * as cod from '../settings/cod.js';
+import * as depositPayLater from '../settings/depositPayLater.js';
+import { isDepositOutstanding } from './deposit.utils.js';
 import * as couponsService from '../coupons/coupons.service.js';
 import { NotFoundError, BadRequestError, ConflictError, ForbiddenError } from '../../utils/errors.js';
 import env from '../../config/env.js';
@@ -45,6 +47,24 @@ const DAY_IN_MS = 24 * 60 * 60 * 1000;
  * `endTime` are stored and validated in.
  */
 const clockLabel = (date) => new Date(date).toTimeString().slice(0, 5);
+
+/**
+ * The deposit fields for a booking, paid in full or with the deposit deferred.
+ * A booking with no deposit to defer is simply paid in full. The due date runs
+ * from the booked start for now and is re-anchored to the real handover at
+ * pickup (see handleStatusTransition).
+ */
+const depositPlanFor = async (payLater, securityDeposit, pickupAt) => {
+  if (!payLater || !(Number(securityDeposit) > 0)) {
+    return { depositPayLater: false, depositDueDays: null, depositDueAt: null };
+  }
+  const { days } = await depositPayLater.getDepositPayLater();
+  return {
+    depositPayLater: true,
+    depositDueDays: days,
+    depositDueAt: new Date(new Date(pickupAt).getTime() + days * DAY_IN_MS),
+  };
+};
 
 /** Whole days, rounded up: 6d 23h of rental left still reads as "7 days left". */
 const daysFromMs = (ms) => Math.max(0, Math.ceil(ms / DAY_IN_MS));
@@ -168,6 +188,17 @@ export const reserveVehicle = async (userId, data) => {
         await existingBooking.save({ session });
       } else if (isUnpaidRetry) {
         await session.abortTransaction();
+        // The rider may have gone back and changed their mind about paying the
+        // deposit later. Nothing has been paid yet, so the booking follows the
+        // latest choice; otherwise it would charge the amount from the first try.
+        const wantsPayLater = Boolean(data.depositPayLater);
+        if (wantsPayLater !== Boolean(existingBooking.depositPayLater)) {
+          if (wantsPayLater) await depositPayLater.assertDepositPayLaterEnabled();
+          await Booking.updateOne(
+            { _id: existingBooking._id },
+            { $set: await depositPlanFor(wantsPayLater, existingBooking.securityDeposit, existingBooking.startDate) },
+          );
+        }
         // Shaped like the normal response so the client can treat both the same.
         return Booking.findById(existingBooking._id)
           .select('-kycDocuments')
@@ -185,6 +216,11 @@ export const reserveVehicle = async (userId, data) => {
     // leaves no reservation behind.
     if ((data.paymentMethod || 'ONLINE') === 'CASH') {
       await cod.assertCodEnabled();
+    }
+
+    // Same for paying the deposit later: refused outright while it is off.
+    if (data.depositPayLater) {
+      await depositPayLater.assertDepositPayLaterEnabled();
     }
 
     // 2. Fetch the vehicle and check live availability.
@@ -297,6 +333,8 @@ export const reserveVehicle = async (userId, data) => {
       paymentMethod: data.paymentMethod || 'ONLINE',
       
       ...pricing,
+
+      ...await depositPlanFor(Boolean(data.depositPayLater), pricing.securityDeposit, new Date(startDateTimeStr)),
 
       kycDocuments: {
         aadharFile: data.aadharFile || null,
@@ -776,8 +814,9 @@ const settleCashPayments = async (booking, { purpose, session, at }) => {
     // new documents. Matching on the value would have skipped every older cash
     // booking and left it unpaid -- which is the bug this function is here to
     // fix.
+    // DEPOSIT is excluded too: a deferred deposit is its own collection.
     : await Payment.find({
-      booking: booking._id, purpose: { $ne: 'EXTENSION' }, status: unsettled,
+      booking: booking._id, purpose: { $nin: ['EXTENSION', 'DEPOSIT'] }, status: unsettled,
     }).sort({ createdAt: -1 }).limit(1).session(session);
 
   for (const row of rows) {
@@ -842,7 +881,14 @@ export const handleStatusTransition = async (bookingId, newStatus, options = {})
       booking.endDate = booking.tripEndsAt;
       booking.startTime = clockLabel(now);
       booking.endTime = clockLabel(booking.tripEndsAt);
-      booking.depositStatus = 'COLLECTED';
+      if (isDepositOutstanding(booking)) {
+        // The rider deferred the deposit: it is not in hand yet, and its
+        // deadline runs from the real handover, not the slot they booked.
+        booking.depositDueAt = new Date(now.getTime() + (booking.depositDueDays ?? 0) * DAY_IN_MS);
+        booking.depositReminderSentAt = null;
+      } else {
+        booking.depositStatus = 'COLLECTED';
+      }
       if (options.adminId) booking.pickupConfirmedBy = options.adminId;
       if (options.assignedPlateNumber) booking.assignedPlateNumber = options.assignedPlateNumber;
     }
@@ -871,6 +917,12 @@ export const handleStatusTransition = async (bookingId, newStatus, options = {})
       // that is on time against the new deadline.
       booking.lateFee = Math.max(booking.lateFee || 0, await calculateLateFee(booking, now));
       booking.depositStatus = options.depositStatus || 'REFUNDED';
+      if (isDepositOutstanding(booking)) {
+        // A deposit the rider deferred and never paid cannot be refunded or
+        // held: there is no money. It stays PENDING so it still shows as owed.
+        booking.depositStatus = 'PENDING';
+        logger.warn(`Booking ${booking.bookingId}: returned with its deferred deposit still unpaid`);
+      }
       if (options.adminId) booking.returnConfirmedBy = options.adminId;
 
       // A cash extension is collected at the hub like the booking charge, but
@@ -1114,7 +1166,15 @@ export const listBookings = async (query) => {
     }
   }
 
-  if (depositStatus) {
+  if (depositStatus === 'pay_later_due') {
+    // Deposits riders deferred at checkout and still owe, on bookings that are
+    // not over.
+    filter.depositPayLater = true;
+    filter.depositPaidAt = null;
+    filter.status = {
+      $in: ['PENDING_VERIFICATION', 'CONFIRMED', 'ACTIVE', 'OVERDUE', 'PENDING_RETURN'],
+    };
+  } else if (depositStatus) {
     if (depositStatus === 'pending_collection' || depositStatus === 'PENDING') {
       filter.depositStatus = { $in: ['PENDING', 'pending_collection'] };
     } else {
@@ -1325,6 +1385,9 @@ export const getLiveBookingStatus = async (id, userId) => {
       securityDeposit: booking.securityDeposit,
       lateFee: booking.lateFee || 0,
       depositStatus: booking.depositStatus,
+      depositPayLater: Boolean(booking.depositPayLater),
+      depositDueAt: booking.depositDueAt,
+      depositPaidAt: booking.depositPaidAt,
     },
   };
 };
@@ -1825,6 +1888,9 @@ export const buildBookingInvoices = (booking, gstRateNum) => {
     serviceFee,
     platformFee,
     securityDeposit,
+    // The rider deferred the deposit and has not paid it: it is still owed,
+    // so the invoice must not count it as paid.
+    depositOutstanding: securityDeposit > 0 && isDepositOutstanding(booking),
     paymentMethod: booking.paymentMethod || 'CASH',
     unpaidCash: false,
   }];

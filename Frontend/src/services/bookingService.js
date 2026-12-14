@@ -38,6 +38,7 @@ export const bookingService = {
       pickupLocation: payload.pickupLocation || 'Default Hub',
       batteryPackage: payload.batteryPackage ? payload.batteryPackage.toUpperCase() : 'SINGLE',
       paymentMethod: payload.paymentMethod || 'ONLINE',
+      depositPayLater: Boolean(payload.depositPayLater),
       couponCode: payload.couponCode || undefined,
       aadharFile: payload.aadharFile?.dataUrl || payload.aadharFile || undefined,
       licenseFile: payload.licenseFile?.dataUrl || payload.licenseFile || undefined,
@@ -113,6 +114,23 @@ export const bookingService = {
 
   async extendBooking(bookingId, extraHours) {
     const response = await api.patch(`/bookings/${bookingId}/extend`, { extraHours });
+    return response.data.data;
+  },
+
+  // A security deposit the rider chose to pay after pickup. Paid by the
+  // booking's own method: online returns a Razorpay order, wallet pays at once.
+  async getDepositDue(bookingId) {
+    const response = await api.get(`/bookings/${bookingId}/deposit`);
+    return response.data.data;
+  },
+
+  async payDeposit(bookingId) {
+    const response = await api.post(`/bookings/${bookingId}/deposit/pay`);
+    return response.data.data;
+  },
+
+  async verifyDepositPayment(bookingId, payload) {
+    const response = await api.post(`/bookings/${bookingId}/deposit/verify`, payload);
     return response.data.data;
   },
 

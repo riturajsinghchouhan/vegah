@@ -77,6 +77,9 @@ export const pushPayment = async (paymentOrId, { force = false } = {}) => {
     : await Payment.findById(paymentOrId);
   if (!payment) throw new NotFoundError('Payment not found');
 
+  // A deferred deposit is an advance, not money against an invoice.
+  if (payment.purpose === 'DEPOSIT') return pushDeposit(payment.booking, { force });
+
   const localId = String(payment._id);
   const record = await recordFor('PAYMENT', localId, 'Payment');
   if (record.zohoId && !force) return record.zohoId;
@@ -104,10 +107,12 @@ export const pushPayment = async (paymentOrId, { force = false } = {}) => {
 
     // The rental payment carries the security deposit too, and that part is
     // already in Zoho as an advance (pushDeposit). Sending it again here
-    // would count the same money twice.
-    const deposit = payment.purpose === 'EXTENSION'
-      ? 0
-      : round((await Booking.findById(payment.booking).select('securityDeposit'))?.securityDeposit);
+    // would count the same money twice. Not so when the rider deferred the
+    // deposit: then the rental payment never included it.
+    const booking = payment.purpose === 'EXTENSION'
+      ? null
+      : await Booking.findById(payment.booking).select('securityDeposit depositPayLater');
+    const deposit = booking && !booking.depositPayLater ? round(booking.securityDeposit) : 0;
     const amount = round(Math.max(0, round(payment.amount) - deposit));
     if (amount <= 0) throw new BadRequestError('Nothing left to apply once the deposit is taken off');
 
@@ -161,6 +166,16 @@ export const pushDeposit = async (bookingOrId, { force = false } = {}) => {
   const amount = round(booking.securityDeposit);
   if (amount <= 0) return null;
 
+  // A deferred deposit is pushed once it is paid, as its own payment: its own
+  // method (and so account), date and reference. Until then there is nothing
+  // to record.
+  let depositPayment = null;
+  if (booking.depositPayLater) {
+    depositPayment = await Payment.findOne({ booking: booking._id, purpose: 'DEPOSIT', status: 'SUCCESS' });
+    if (!depositPayment) return null;
+  }
+  const method = depositPayment?.method || booking.paymentMethod;
+
   const localId = String(booking._id);
   const record = await recordFor('DEPOSIT', localId, 'Booking');
   if (record.zohoId && !force) return record.zohoId;
@@ -173,14 +188,14 @@ export const pushDeposit = async (bookingOrId, { force = false } = {}) => {
 
   try {
     const customerId = await customers.customerIdFor(booking.user);
-    const accountId = depositAccountFor(booking.paymentMethod, config);
-    if (!accountId) throw new BadRequestError(`No Zoho account mapped for ${booking.paymentMethod}`);
+    const accountId = depositAccountFor(method, config);
+    if (!accountId) throw new BadRequestError(`No Zoho account mapped for ${method}`);
 
     const payload = {
       customer_id: customerId,
-      payment_mode: zohoModeOf(booking.paymentMethod),
+      payment_mode: zohoModeOf(method),
       amount,
-      date: toZohoDate(booking.actualPickupAt || booking.startDate || new Date()),
+      date: toZohoDate(depositPayment?.paidAt || booking.actualPickupAt || booking.startDate || new Date()),
       reference_number: `DEP-${booking.bookingId}`,
       account_id: accountId,
       is_advance_payment: true,
@@ -269,6 +284,8 @@ export const pushPendingPayments = async ({ limit = 50 } = {}) => {
   const payments = await Payment.find({
     _id: { $nin: synced },
     status: 'SUCCESS',
+    // Deferred deposits go with the held deposits below, as advances.
+    purpose: { $ne: 'DEPOSIT' },
     booking: { $in: invoicedBookings },
   }).sort({ paidAt: 1 }).limit(limit);
 

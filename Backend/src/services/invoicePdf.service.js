@@ -97,11 +97,21 @@ export const streamInvoicePdf = (invoice, res) => {
     doc.moveDown(0.4);
     rule();
     section('Refundable (not taxable)');
-    row('Security deposit (no GST, refundable)', inr(deposit));
+    row(
+      invoice.depositOutstanding ? 'Security deposit (no GST, refundable) - due' : 'Security deposit (no GST, refundable)',
+      inr(deposit),
+    );
   }
 
   rule();
-  row(invoice.status === 'Unpaid' ? 'Total due' : 'Total paid', inr(invoice.totalAmount), true);
+  if (invoice.depositOutstanding && invoice.status !== 'Unpaid') {
+    // Deposit deferred and not paid yet: what was paid is the rent, and the
+    // deposit is shown as still to come.
+    row('Total paid', inr(round2((Number(invoice.totalAmount) || 0) - deposit)), true);
+    row('Security deposit due', inr(deposit), true);
+  } else {
+    row(invoice.status === 'Unpaid' ? 'Total due' : 'Total paid', inr(invoice.totalAmount), true);
+  }
 
   doc.moveDown(3).font('Helvetica').fontSize(9).fillColor('#888')
     .text('This is a computer generated invoice and does not require a signature.', { align: 'center' });

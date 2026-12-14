@@ -21,7 +21,7 @@ const paymentMethods = [
 
 const PaymentPage = () => {
   const navigate = useNavigate();
-  const { booking, pricing, codEnabled, setLatestBooking, resetBooking, applyCoupon, removeCoupon } = useBooking();
+  const { booking, pricing, codEnabled, depositPayLater, setLatestBooking, resetBooking, applyCoupon, removeCoupon } = useBooking();
 
   // Cash is dropped from the list entirely when the admin switch is off, rather
   // than shown disabled: there is nothing the rider can do about it, so an
@@ -31,6 +31,12 @@ const PaymentPage = () => {
     : paymentMethods.filter((method) => method.id !== "CASH");
 
   const [paymentMode, setPaymentMode] = useState("ONLINE");
+  // "FULL" pays everything now; "RENT_ONLY" leaves the security deposit to be
+  // paid after pickup. Only offered while the admin switch is on.
+  const [payPlan, setPayPlan] = useState("FULL");
+  const canDeferDeposit = depositPayLater.enabled && pricing.securityDeposit > 0;
+  const deferDeposit = canDeferDeposit && payPlan === "RENT_ONLY";
+  const payNowAmount = deferDeposit ? pricing.total - pricing.securityDeposit : pricing.total;
   const [processing, setProcessing] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
   const [termsContent, setTermsContent] = useState("");
@@ -55,6 +61,13 @@ const PaymentPage = () => {
       setPaymentMode("ONLINE");
     }
   }, [codEnabled, paymentMode]);
+
+  // The same for paying the deposit later, should the switch arrive off.
+  useEffect(() => {
+    if (!canDeferDeposit && payPlan !== "FULL") {
+      setPayPlan("FULL");
+    }
+  }, [canDeferDeposit, payPlan]);
 
   // Warm the checkout SDK while the user is still picking a payment method. It
   // used to be fetched only after the booking POST returned, so its download sat
@@ -105,7 +118,7 @@ const PaymentPage = () => {
     setCouponInput("");
   };
 
-  const walletShort = Math.max(0, pricing.total - wallet.balance);
+  const walletShort = Math.max(0, payNowAmount - wallet.balance);
   const walletUsable = !wallet.loading && walletShort === 0;
 
   const handlePay = async () => {
@@ -124,6 +137,7 @@ const PaymentPage = () => {
         pricing,
         amount: pricing.total,
         paymentMethod: paymentMode,
+        depositPayLater: deferDeposit,
       });
 
       const fullBookingInfo = {
@@ -291,6 +305,48 @@ const PaymentPage = () => {
         )}
       </section>
 
+      {canDeferDeposit && (
+        <section className="mt-5 surface-card p-4">
+          <h2 className="text-base font-semibold text-app-text">How much to pay now</h2>
+          <div className="mt-4 space-y-3">
+            {[
+              {
+                id: "FULL",
+                title: `Pay full amount ${formatCurrency(pricing.total)}`,
+                description: "Rent and security deposit together",
+              },
+              {
+                id: "RENT_ONLY",
+                title: `Pay rent now ${formatCurrency(pricing.total - pricing.securityDeposit)}`,
+                description: `Security deposit ${formatCurrency(pricing.securityDeposit)} within ${depositPayLater.days} day${depositPayLater.days === 1 ? "" : "s"} of pickup`,
+              },
+            ].map(({ id, title, description }) => (
+              <button
+                key={id}
+                onClick={() => setPayPlan(id)}
+                className={`flex w-full items-center justify-between rounded-[18px] border p-4 text-left transition ${
+                  payPlan === id ? "border-app-primary bg-[#13301F]/30" : "border-app-border bg-app-card hover:border-app-primary/50"
+                }`}
+                type="button"
+              >
+                <div>
+                  <p className="text-sm font-semibold text-app-text">{title}</p>
+                  <p className="text-xs text-app-subtle">{description}</p>
+                </div>
+                <div className={`h-5 w-5 flex shrink-0 items-center justify-center rounded-full border-2 ${payPlan === id ? "border-app-primary bg-app-primary" : "border-app-border"}`}>
+                  {payPlan === id && <div className="h-2 w-2 rounded-full bg-app-card" />}
+                </div>
+              </button>
+            ))}
+          </div>
+          {deferDeposit && (
+            <p className="mt-3 text-xs text-app-subtle">
+              The deposit is paid the same way as this payment. You will get a reminder before it is due.
+            </p>
+          )}
+        </section>
+      )}
+
       <section className="mt-5 surface-card p-4">
         <h2 className="text-base font-semibold text-app-text">Recommended</h2>
         <div className="mt-4 space-y-3">
@@ -334,7 +390,7 @@ const PaymentPage = () => {
       </section>
 
       <div className="mt-5">
-        <PriceBreakdown pricing={pricing} />
+        <PriceBreakdown pricing={pricing} depositLater={deferDeposit} />
       </div>
 
       <p className="mt-6 text-xs text-app-subtle text-center px-4">
@@ -360,7 +416,7 @@ const PaymentPage = () => {
           : paymentMode === "WALLET" && !walletUsable
             ? wallet.loading ? "Checking wallet..." : `Add ${formatCurrency(walletShort)} to your wallet`
             : paymentMode === "ONLINE"
-              ? `Pay Now ${formatCurrency(pricing.total)}`
+              ? `Pay Now ${formatCurrency(payNowAmount)}`
               : "Confirm Booking"}
       </Button>
     </main>

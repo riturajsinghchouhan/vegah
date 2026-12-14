@@ -88,6 +88,19 @@ const bookingSchema = new Schema({
   notes: { type: String, default: null },
   idempotencyKey: { type: String, unique: true, sparse: true },
   depositStatus: { type: String, enum: ['PENDING', 'COLLECTED', 'REFUNDED'], default: 'PENDING' },
+  // The rider chose to pay the rental now and the security deposit later (see
+  // settings/depositPayLater.js). `totalAmount` still includes the deposit; only
+  // the first payment leaves it out, and the deposit is paid as a payment of
+  // its own (purpose DEPOSIT) by the same method as the first one.
+  depositPayLater: { type: Boolean, default: false },
+  // Days after pickup the deposit is due, copied from the setting at booking
+  // time so a later change to the setting does not move this booking's deadline.
+  depositDueDays: { type: Number, default: null },
+  // Pickup + depositDueDays. Set from the booked start, then re-anchored to the
+  // real handover once the admin confirms pickup.
+  depositDueAt: { type: Date, default: null },
+  depositPaidAt: { type: Date, default: null },
+  depositReminderSentAt: { type: Date, default: null },
   // The deadline the rental was originally sold with, captured the first time it
   // is extended. `endDate` moves with every extension, so without this the
   // original booking's own invoice could not say which period it billed for.
@@ -121,6 +134,7 @@ const bookingSchema = new Schema({
 bookingSchema.index({ user: 1, status: 1, createdAt: -1 });
 bookingSchema.index({ vehicle: 1, status: 1 });
 bookingSchema.index({ startDate: 1, endDate: 1 });
+bookingSchema.index({ depositPayLater: 1, depositPaidAt: 1, depositDueAt: 1 });
 // TTL index for informational purposes, actual expiry handled by BullMQ
 bookingSchema.index(
   { reservationExpiresAt: 1 }, 

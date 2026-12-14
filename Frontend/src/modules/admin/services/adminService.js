@@ -254,6 +254,11 @@ export const adminService = {
     });
     return res.data.data;
   },
+  // A deposit the rider deferred at checkout, handed over in cash at the hub.
+  async collectDepositInCash(id) {
+    const res = await adminApi.post(`/bookings/${id}/deposit/collect-cash`);
+    return res.data.data;
+  },
   // The claimed drop-off could not be verified - trip keeps running.
   async rejectReturn(id, note) {
     const res = await adminApi.patch(`/bookings/${id}/reject-return`, note ? { note } : {});

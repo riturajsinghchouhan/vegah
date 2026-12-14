@@ -77,6 +77,9 @@ export const BookingProvider = ({ children }) => {
   // Settings > Booking owns this. Default on so a failed settings fetch does not
   // silently hide a payment method -- the server refuses it anyway if it is off.
   const [codEnabled, setCodEnabled] = useState(true);
+  // "Pay the rent now, the deposit later". Admin > Settings > Booking owns
+  // this too. Default off: the server refuses it while it is off.
+  const [depositPayLater, setDepositPayLater] = useState({ enabled: false, days: 3 });
 
   useEffect(() => {
     const fetchSettings = async () => {
@@ -93,6 +96,10 @@ export const BookingProvider = ({ children }) => {
             batteryPackageUnlimited: Number(data.batteryPackageUnlimited ?? 150),
           });
           setCodEnabled(data.codEnabled !== false);
+          setDepositPayLater({
+            enabled: data.depositPayLaterEnabled === true,
+            days: Number(data.depositPayLaterDays ?? 3),
+          });
         }
       } catch (err) {
         console.warn("Could not load dynamic tax/billing settings, using defaults.", err);
@@ -225,6 +232,7 @@ export const BookingProvider = ({ children }) => {
       pricing,
       taxBillingSettings,
       codEnabled,
+      depositPayLater,
       latestBooking,
       updateBookingField,
       selectVehicle,
@@ -233,7 +241,7 @@ export const BookingProvider = ({ children }) => {
       removeCoupon,
       resetBooking,
     }),
-    [booking, latestBooking, pricing, taxBillingSettings, codEnabled]
+    [booking, latestBooking, pricing, taxBillingSettings, codEnabled, depositPayLater]
   );
 
   return <BookingContext.Provider value={value}>{children}</BookingContext.Provider>;

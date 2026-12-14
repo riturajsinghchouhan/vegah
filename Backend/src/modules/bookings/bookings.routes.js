@@ -88,6 +88,33 @@ router.get(
   bookingsController.getPendingExtensionRequest
 );
 
+// Deferred security deposit: the rider pays it by the booking's own method
+// (online or wallet); a cash one is recorded by the admin at the hub.
+router.get(
+  '/:id/deposit',
+  validate(bookingsValidation.idParamSchema),
+  bookingsController.getDepositDue
+);
+
+router.post(
+  '/:id/deposit/pay',
+  validate(bookingsValidation.idParamSchema),
+  bookingsController.payDeposit
+);
+
+router.post(
+  '/:id/deposit/verify',
+  validate(bookingsValidation.depositVerifySchema),
+  bookingsController.verifyDepositPayment
+);
+
+router.post(
+  '/:id/deposit/collect-cash',
+  authorize('ADMIN', 'SUPER_ADMIN'),
+  validate(bookingsValidation.idParamSchema),
+  bookingsController.collectDepositInCash
+);
+
 // Every invoice the rider's booking has: the rental, plus one per extension
 router.get(
   '/:id/invoices',

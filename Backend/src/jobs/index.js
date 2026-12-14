@@ -2,6 +2,7 @@ import { createWorker, systemQueue, enqueue } from '../config/bullmq.js';
 import { reservationExpiryProcessor } from './reservationExpiry.job.js';
 import { rentalReminderProcessor, rentalOverdueProcessor } from './rentalLifecycle.job.js';
 import { ledgerDailyProcessor } from './ledgerDaily.job.js';
+import { depositReminderProcessor } from './depositReminder.job.js';
 import { rearmTripJobs } from '../modules/bookings/bookings.service.js';
 import logger from '../utils/logger.js';
 
@@ -31,6 +32,9 @@ export const initWorkers = async () => {
       case 'ledger-daily-close':
         await ledgerDailyProcessor(job);
         break;
+      case 'deposit-reminders':
+        await depositReminderProcessor(job);
+        break;
       default:
         throw new Error(`Unknown job name: ${job.name}`);
     }
@@ -56,6 +60,23 @@ export const initWorkers = async () => {
       logger.info('Ledger daily close scheduled for 00:00 IST');
     } catch (err) {
       logger.error(`Could not schedule ledger daily close: ${err.message}`);
+    }
+
+    try {
+      await enqueue(
+        systemQueue,
+        'deposit-reminders',
+        {},
+        {
+          repeat: { pattern: '30 4 * * *' }, // 10:00 IST
+          jobId: 'deposit-reminders',
+          removeOnComplete: 20,
+          removeOnFail: 50,
+        }
+      );
+      logger.info('Deferred deposit reminders scheduled for 10:00 IST');
+    } catch (err) {
+      logger.error(`Could not schedule deposit reminders: ${err.message}`);
     }
   }
 

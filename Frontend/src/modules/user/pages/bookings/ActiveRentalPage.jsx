@@ -60,6 +60,10 @@ const ActiveRentalPage = () => {
   const [error, setError] = useState("");
   const [reminderAlert, setReminderAlert] = useState(null);
   const remindedRef = useRef(false);
+  // A security deposit the rider chose to pay after pickup, while still owed.
+  const [depositDue, setDepositDue] = useState(null);
+  const [payingDeposit, setPayingDeposit] = useState(false);
+  const [depositError, setDepositError] = useState("");
 
   // With cash off, online is the only way to extend, so the rider is not asked
   // to pick from a list of one. This also clears a cash selection made in the
@@ -163,6 +167,90 @@ const ActiveRentalPage = () => {
       socket.off("BOOKING_STATUS_UPDATED", handleStatusUpdated);
     };
   }, [activeBooking?._id, activeBooking?.id, loadActiveBooking, navigate]);
+
+  // Only asked for when the live status says a deferred deposit is still owed;
+  // it says how the rider can pay it (the booking's own method).
+  const depositOwed = Boolean(live?.pricing?.depositPayLater) && !live?.pricing?.depositPaidAt;
+  useEffect(() => {
+    const targetId = activeBooking?._id || activeBooking?.id;
+    if (!depositOwed || !targetId) {
+      setDepositDue(null);
+      return undefined;
+    }
+    let cancelled = false;
+    bookingService
+      .getDepositDue(targetId)
+      .then((data) => { if (!cancelled) setDepositDue(data?.outstanding ? data : null); })
+      .catch((err) => console.error("Failed to load deposit due:", err));
+    return () => { cancelled = true; };
+  }, [depositOwed, activeBooking?._id, activeBooking?.id]);
+
+  const handlePayDeposit = async () => {
+    const targetId = activeBooking?._id || activeBooking?.id;
+    if (!targetId || payingDeposit) return;
+
+    const afterPaid = async () => {
+      setDepositDue(null);
+      setExtendSuccess("Security deposit paid. Thank you!");
+      await loadActiveBooking();
+    };
+
+    try {
+      setPayingDeposit(true);
+      setDepositError("");
+      const [sdkLoaded, result] = await Promise.all([
+        depositDue?.method === "ONLINE" ? loadRazorpayScript() : Promise.resolve(true),
+        bookingService.payDeposit(targetId),
+      ]);
+
+      if (result?.paid) {
+        await afterPaid();
+        setPayingDeposit(false);
+        return;
+      }
+
+      if (!sdkLoaded || !window.Razorpay) {
+        setDepositError("Could not load the payment window. Please check your connection and try again.");
+        setPayingDeposit(false);
+        return;
+      }
+
+      const paymentObject = new window.Razorpay({
+        key: result.razorpayKeyId,
+        amount: Math.round(result.amount * 100),
+        currency: result.currency || "INR",
+        name: "Swoop EVs",
+        description: "Security deposit",
+        order_id: result.razorpayOrderId,
+        handler: async (response) => {
+          try {
+            await bookingService.verifyDepositPayment(targetId, {
+              razorpayOrderId: response.razorpay_order_id,
+              razorpayPaymentId: response.razorpay_payment_id,
+              razorpaySignature: response.razorpay_signature,
+            });
+            await afterPaid();
+          } catch (err) {
+            console.error("Deposit payment verification failed:", err);
+            setDepositError(err?.response?.data?.message || "Payment verification failed. Please contact support.");
+          } finally {
+            setPayingDeposit(false);
+          }
+        },
+        modal: { ondismiss: () => setPayingDeposit(false) },
+        theme: { color: "#ea580c" },
+      });
+      paymentObject.on("payment.failed", () => {
+        setDepositError("Payment failed! Please try again.");
+        setPayingDeposit(false);
+      });
+      paymentObject.open();
+    } catch (err) {
+      console.error("Deposit payment failed:", err);
+      setDepositError(err?.response?.data?.message || "Could not start the payment. Please try again.");
+      setPayingDeposit(false);
+    }
+  };
 
   // Day counter, refreshed between server re-syncs.
   useEffect(() => {
@@ -370,6 +458,45 @@ const ActiveRentalPage = () => {
           <button onClick={() => setExtendSuccess("")} className="rounded-lg p-1 hover:bg-green-500/20" aria-label="Dismiss">
             <X size={16} />
           </button>
+        </div>
+      )}
+
+      {/* Deposit deferred at checkout and still owed */}
+      {depositDue && (
+        <div className={`mb-6 rounded-2xl border p-5 ${
+          new Date(depositDue.dueAt) < new Date()
+            ? "border-red-200 bg-red-500/15"
+            : "border-amber-200 bg-amber-500/15"
+        }`}>
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-3">
+              <div className="shrink-0 rounded-xl bg-amber-500/20 p-2 text-amber-400">
+                <Banknote className="h-6 w-6" />
+              </div>
+              <div>
+                <p className="text-base font-black tracking-wide text-app-text">
+                  Security deposit {formatCurrency(depositDue.amount)}{" "}
+                  {new Date(depositDue.dueAt) < new Date() ? "overdue" : "due"}
+                </p>
+                <p className="mt-1 text-xs text-app-subtle">
+                  {depositDue.dueAt
+                    ? `${new Date(depositDue.dueAt) < new Date() ? "Was due on" : "Pay by"} ${new Date(depositDue.dueAt).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })}.`
+                    : "Due after pickup."}{" "}
+                  {depositDue.method === "CASH"
+                    ? "Please pay it in cash at the hub."
+                    : depositDue.method === "WALLET"
+                      ? "It will be paid from your Swoop wallet."
+                      : "Pay it online now."}
+                </p>
+              </div>
+            </div>
+            {depositDue.method !== "CASH" && (
+              <Button onClick={handlePayDeposit} disabled={payingDeposit} className="shrink-0">
+                {payingDeposit ? "Processing..." : `Pay ${formatCurrency(depositDue.amount)}`}
+              </Button>
+            )}
+          </div>
+          {depositError && <p className="mt-3 text-xs font-semibold text-red-400">{depositError}</p>}
         </div>
       )}
 

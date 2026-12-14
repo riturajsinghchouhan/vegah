@@ -1,5 +1,6 @@
 import * as settingsService from './settings.service.js';
 import { sendSuccess } from '../../utils/response.js';
+import * as depositPayLater from './depositPayLater.js';
 
 export const getSettings = async (req, res, next) => {
   try {
@@ -29,6 +30,11 @@ export const getPublicSettings = async (req, res, next) => {
       // keeps offering it. The server enforces this too -- this is only so the
       // rider is not shown an option that would be refused.
       codEnabled: !(settings.codEnabled === false || settings.codEnabled === 'false'),
+      // Whether checkout may offer "pay the rent now, the deposit later", and
+      // how many days after pickup the deposit is then due. Absent means off.
+      depositPayLaterEnabled: settings[depositPayLater.ENABLED_KEY] === true
+        || settings[depositPayLater.ENABLED_KEY] === 'true',
+      depositPayLaterDays: depositPayLater.toDays(settings[depositPayLater.DAYS_KEY]),
     };
     sendSuccess(res, 200, 'Public settings fetched successfully', publicSettings);
   } catch (error) {

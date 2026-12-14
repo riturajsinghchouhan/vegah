@@ -12,7 +12,9 @@ const rows = (pricing) => [
   { label: `Taxes & GST (${pricing.gstRate ?? 18}%)`, value: pricing.taxes },
 ];
 
-const PriceBreakdown = ({ pricing }) => (
+// `depositLater`: the rider is paying the deposit after pickup, so the total is
+// split into what is paid now and what is due later.
+const PriceBreakdown = ({ pricing, depositLater = false }) => (
   <section className="surface-card p-4">
     <h3 className="text-base font-semibold text-app-text">Booking summary</h3>
     <div className="mt-4 space-y-3">
@@ -29,6 +31,18 @@ const PriceBreakdown = ({ pricing }) => (
           <span className="text-sm font-semibold text-app-text">Total payable</span>
           <span className="text-lg font-semibold text-app-primary">{formatCurrency(pricing.total)}</span>
         </div>
+        {depositLater && (
+          <div className="mt-2 space-y-1 text-sm">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-app-text">Pay now</span>
+              <span className="font-semibold text-app-text">{formatCurrency(pricing.total - pricing.securityDeposit)}</span>
+            </div>
+            <div className="flex items-center justify-between text-app-subtle">
+              <span>Security deposit, due after pickup</span>
+              <span>{formatCurrency(pricing.securityDeposit)}</span>
+            </div>
+          </div>
+        )}
       </div>
     </div>
   </section>

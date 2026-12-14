@@ -19,6 +19,10 @@ export default function AdminSettings() {
     freeCancellationHours: "24",
     // Cash on delivery. On unless an admin turns it off; see Booking tab.
     codEnabled: true,
+    // Pay the rent at booking and the security deposit later. Off unless an
+    // admin turns it on; see Booking tab.
+    depositPayLaterEnabled: false,
+    depositPayLaterDays: "3",
     securityDeposit: "1000",
     // Late returns are billed per day at this rate, after the grace days below.
     lateFeePerDay: "0",
@@ -288,6 +292,44 @@ export default function AdminSettings() {
                             className="w-5 h-5 text-blue-600 rounded shrink-0 mt-0.5"
                           />
                         </div>
+                      </div>
+
+                      <div className="border-t border-gray-100 pt-6">
+                        <div className="flex items-start justify-between gap-6">
+                          <div>
+                            <p className="font-medium text-gray-900">Pay Security Deposit Later</p>
+                            <p className="text-sm text-gray-500 mt-1">
+                              Let riders choose at checkout to pay only the rent now and the security deposit after pickup.
+                            </p>
+                            {!(settings.depositPayLaterEnabled === true || settings.depositPayLaterEnabled === "true") && (
+                              <p className="text-sm text-gray-500 mt-2">
+                                Off: every booking is paid in full at checkout. Bookings that already deferred their
+                                deposit still have to pay it.
+                              </p>
+                            )}
+                          </div>
+                          <input
+                            type="checkbox"
+                            checked={settings.depositPayLaterEnabled === true || settings.depositPayLaterEnabled === "true"}
+                            onChange={(e) => setSettings({ ...settings, depositPayLaterEnabled: e.target.checked })}
+                            className="w-5 h-5 text-blue-600 rounded shrink-0 mt-0.5"
+                          />
+                        </div>
+                        {(settings.depositPayLaterEnabled === true || settings.depositPayLaterEnabled === "true") && (
+                          <div className="mt-4 max-w-xs">
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Deposit Due Within (Days after pickup)</label>
+                            <input
+                              type="number"
+                              min="0"
+                              value={settings.depositPayLaterDays}
+                              onChange={(e) => setSettings({ ...settings, depositPayLaterDays: e.target.value })}
+                              className="w-full border border-gray-300 rounded-lg p-2.5 text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none"
+                            />
+                            <p className="text-xs text-gray-500 mt-1">
+                              The rider and admins get a reminder from a day before it is due until it is paid.
+                            </p>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>

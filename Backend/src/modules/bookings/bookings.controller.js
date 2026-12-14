@@ -1,4 +1,5 @@
 import * as bookingsService from './bookings.service.js';
+import * as depositService from './deposit.service.js';
 import { sendSuccess } from '../../utils/response.js';
 import { ForbiddenError } from '../../utils/errors.js';
 import { streamInvoicePdf } from '../../services/invoicePdf.service.js';
@@ -288,6 +289,47 @@ export const reportLiveLocation = async (req, res, next) => {
     const { lat, lng, accuracy } = req.body;
     const result = await bookingsService.reportLiveLocation(req.params.id, req.user.id, { lat, lng, accuracy });
     sendSuccess(res, 200, 'Location updated.', result);
+  } catch (error) {
+    next(error);
+  }
+};
+
+// --- Deferred security deposit ---
+
+/** USER — what is owed on a deposit they chose to pay later, and how. */
+export const getDepositDue = async (req, res, next) => {
+  try {
+    const due = await depositService.getDepositDue(req.params.id, req.user.id);
+    sendSuccess(res, 200, 'Deposit fetched', due);
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** USER — pay it: a Razorpay order for online, or straight from the wallet. */
+export const payDeposit = async (req, res, next) => {
+  try {
+    const result = await depositService.payDeposit(req.params.id, req.user.id);
+    sendSuccess(res, 200, result.paid ? 'Security deposit paid' : 'Deposit payment order created', result);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const verifyDepositPayment = async (req, res, next) => {
+  try {
+    const booking = await depositService.verifyDepositPayment(req.params.id, req.user.id, req.body);
+    sendSuccess(res, 200, 'Security deposit paid', booking);
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** ADMIN — the deposit was handed over in cash at the hub. */
+export const collectDepositInCash = async (req, res, next) => {
+  try {
+    const booking = await depositService.collectDepositInCash(req.params.id, req.user.id);
+    sendSuccess(res, 200, 'Security deposit collected', booking);
   } catch (error) {
     next(error);
   }

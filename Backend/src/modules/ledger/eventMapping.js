@@ -139,12 +139,16 @@ export const gatewaySettlement = ({ grossSettled, gatewayFee, gstOnFee, date, re
   };
 };
 
-/** E5 - Cash collected at the hub on pickup. */
-export const cashCollected = ({ booking, amount, collectedAt, collectedBy }) => ({
+/**
+ * E5 - Cash collected at the hub on pickup. A deposit the rider deferred and
+ * later paid in cash is a second collection on the same booking, so it is
+ * posted with `forDeposit` under a key of its own.
+ */
+export const cashCollected = ({ booking, amount, collectedAt, collectedBy, forDeposit = false }) => ({
   eventType: 'E5_CASH_COLLECTED',
   date: collectedAt || new Date(),
-  narration: `Booking ${booking.bookingId} — cash collected at hub`,
-  source: { model: 'Booking', id: booking._id, idempotencyKey: `E5:${booking._id}` },
+  narration: `Booking ${booking.bookingId} — ${forDeposit ? 'security deposit' : 'cash'} collected at hub`,
+  source: { model: 'Booking', id: booking._id, idempotencyKey: `${forDeposit ? 'E5D' : 'E5'}:${booking._id}` },
   postedBy: collectedBy || null,
   lines: used([
     dr('CASH_IN_HAND', toPaise(amount)),

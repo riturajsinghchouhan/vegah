@@ -67,7 +67,8 @@ const issueAndPush = async (booking) => {
   }
 
   // Each settled payment is applied to the invoice it paid for.
-  const successful = await Payment.find({ booking: booking._id, status: 'SUCCESS' });
+  // A deferred deposit's own payment is not one of them: it is an advance.
+  const successful = await Payment.find({ booking: booking._id, status: 'SUCCESS', purpose: { $ne: 'DEPOSIT' } });
   for (const payment of successful) {
     await push(`payment ${payment._id}`, () => payments.pushPayment(payment));
   }
@@ -113,6 +114,14 @@ export const onBookingCancelled = guard('onBookingCancelled', async (booking, re
       logger.error(`Credit note for ${invoice.invoiceNumber} not issued: ${error.message}`);
     }
   }
+});
+
+/**
+ * A deposit the rider deferred has now been paid. It goes to Zoho as an
+ * advance on its own; pushDeposit skips a deferred deposit until this point.
+ */
+export const onDepositPaid = guard('onDepositPaid', async (booking) => {
+  await push('deferred deposit', () => payments.pushDeposit(booking));
 });
 
 export const onDepositRefunded = guard('onDepositRefunded', async ({ booking, amount, date, reason, mode }) => {
