@@ -489,6 +489,32 @@ const AdminZohoSync = () => {
                 </div>
               </div>
 
+              <div>
+                <p className="text-xs font-semibold text-gray-900">Security deposit account</p>
+                <p className="text-xs text-gray-500 mb-2">
+                  Liability account the refundable deposit on an invoice is posted to, so it is not booked as sales.
+                </p>
+                <div className="grid gap-4 md:grid-cols-3">
+                  <Field label="Security deposit (liability)">
+                    <select
+                      value={config.accounts?.securityDeposit || ""}
+                      onChange={(e) => patch(["accounts", "securityDeposit"], e.target.value)}
+                      className={selectClass}
+                    >
+                      <option value="">Not mapped</option>
+                      {(lookups?.liabilityAccounts || []).map((a) => (
+                        <option key={a.id} value={a.id}>{a.name}</option>
+                      ))}
+                      {/* Keeps a saved id visible before lookups are loaded. */}
+                      {config.accounts?.securityDeposit
+                        && !(lookups?.liabilityAccounts || []).some((a) => a.id === config.accounts.securityDeposit) && (
+                        <option value={config.accounts.securityDeposit}>{config.accounts.securityDeposit}</option>
+                      )}
+                    </select>
+                  </Field>
+                </div>
+              </div>
+
               {TAX_DIRECTIONS.map(({ key, title, hint }) => (
                 <div key={key}>
                   <p className="text-xs font-semibold text-gray-900">{title}</p>

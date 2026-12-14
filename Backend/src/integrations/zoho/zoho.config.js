@@ -24,6 +24,9 @@ export const DEFAULT_CONFIG = {
     cash: '',
     // Where an unmatched or wallet-funded receipt is parked.
     wallet: '',
+    // Liability account a refundable deposit billed on an invoice is credited
+    // to. Left unmapped, Zoho files the line under Sales and it is taxed as income.
+    securityDeposit: '',
   },
 
   // Zoho expense account ids, one per expense category we already record.

@@ -18,6 +18,18 @@ export const listDepositAccounts = async () => {
     }));
 };
 
+/** Liability accounts, for the security deposit billed on an invoice. */
+export const listLiabilityAccounts = async () => {
+  const data = await client.get('/chartofaccounts', { filter_by: 'AccountType.Active' });
+  return (data.chartofaccounts || [])
+    .filter((account) => ['other_current_liability', 'other_liability', 'long_term_liability'].includes(account.account_type))
+    .map((account) => ({
+      id: account.account_id,
+      name: account.account_name,
+      type: account.account_type,
+    }));
+};
+
 /** Expense accounts, for mapping each expense category in module 4. */
 export const listExpenseAccounts = async () => {
   const data = await client.get('/chartofaccounts', { filter_by: 'AccountType.Active' });
@@ -60,10 +72,11 @@ export const listTaxes = async () => {
 };
 
 export const listAll = async () => {
-  const [depositAccounts, expenseAccounts, taxes] = await Promise.all([
+  const [depositAccounts, liabilityAccounts, expenseAccounts, taxes] = await Promise.all([
     listDepositAccounts(),
+    listLiabilityAccounts(),
     listExpenseAccounts(),
     listTaxes(),
   ]);
-  return { depositAccounts, expenseAccounts, taxes };
+  return { depositAccounts, liabilityAccounts, expenseAccounts, taxes };
 };

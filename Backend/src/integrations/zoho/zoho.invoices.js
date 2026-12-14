@@ -68,9 +68,13 @@ export const buildPayload = (document, customerId, config) => {
   };
 
   // A refundable deposit billed on the invoice itself: a line with no tax id,
-  // because it is not a supply and attracts no GST.
+  // because it is not a supply and attracts no GST, posted to a liability
+  // account so it is not counted as income.
   if (document.depositLine > 0) {
+    const accountId = config.accounts?.securityDeposit;
+    if (!accountId) throw new BadRequestError('No Zoho account mapped for security deposit');
     payload.line_items.push({
+      account_id: accountId,
       name: 'Security Deposit (refundable)',
       description: 'Refundable security deposit, not subject to GST',
       rate: document.depositLine,
