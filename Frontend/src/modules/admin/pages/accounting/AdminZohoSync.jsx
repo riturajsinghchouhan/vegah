@@ -50,10 +50,10 @@ const EXPENSE_CATEGORIES = [
 ];
 
 const PUSH_TARGETS = [
-  { kind: "customers", label: "Riders", entity: "CONTACT" },
-  { kind: "invoices", label: "Invoices", entity: "INVOICE" },
-  { kind: "payments", label: "Payments", entity: "PAYMENT" },
-  { kind: "expenses", label: "Expenses", entity: "EXPENSE" },
+  { kind: "customers", label: "Riders", entities: ["CONTACT"] },
+  { kind: "invoices", label: "Invoices", entities: ["INVOICE", "MANUAL_INVOICE"] },
+  { kind: "payments", label: "Payments", entities: ["PAYMENT", "MANUAL_PAYMENT"] },
+  { kind: "expenses", label: "Expenses", entities: ["EXPENSE"] },
 ];
 
 const SAC_FIELDS = [
@@ -217,7 +217,9 @@ const AdminZohoSync = () => {
 
       // "all" returns one result per target, so the counts are summed for the
       // single line of feedback.
-      const runs = kind === "all" ? Object.values(result) : [result[kind] || result];
+      // The invoices run carries the manual invoices as a nested run of its own.
+      const runs = (kind === "all" ? Object.values(result) : [result[kind] || result])
+        .flatMap((run) => (run?.manual ? [run, run.manual] : [run]));
       const totals = runs.reduce(
         (acc, run) => ({
           attempted: acc.attempted + (run?.attempted || 0),
@@ -226,12 +228,14 @@ const AdminZohoSync = () => {
         }),
         { attempted: 0, synced: 0, failed: 0 }
       );
+      const firstError = runs.flatMap((run) => run?.errors || [])[0];
 
       notify(
         totals.failed ? "error" : "success",
         totals.attempted === 0
           ? "Nothing pending"
           : `${totals.synced} of ${totals.attempted} pushed${totals.failed ? `, ${totals.failed} failed` : ""}`
+            + (firstError ? ` — ${firstError.invoiceNumber || firstError.bookingId || ""}: ${firstError.message}` : "")
       );
     } catch (error) {
       notify("error", error?.response?.data?.message || error.message);
@@ -359,11 +363,15 @@ const AdminZohoSync = () => {
                 </div>
               )}
 
-              {Boolean(status?.missing?.invoice?.length || status?.missing?.payment?.length) && (
+              {Boolean(status?.missing?.invoice?.length || status?.missing?.payment?.length || status?.missing?.deposit?.length) && (
                 <div className="rounded-lg bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">
                   <p className="font-medium">Mapping incomplete</p>
                   <ul className="text-xs mt-1 list-disc list-inside space-y-0.5">
-                    {[...new Set([...(status.missing.invoice || []), ...(status.missing.payment || [])])].map((item) => (
+                    {[...new Set([
+                      ...(status.missing.invoice || []),
+                      ...(status.missing.payment || []),
+                      ...(status.missing.deposit || []),
+                    ])].map((item) => (
                       <li key={item}>{item}</li>
                     ))}
                   </ul>
@@ -388,8 +396,11 @@ const AdminZohoSync = () => {
             }
           >
             <div className="divide-y divide-gray-50">
-              {PUSH_TARGETS.map(({ kind, label, entity }) => {
-                const c = counts[entity] || {};
+              {PUSH_TARGETS.map(({ kind, label, entities }) => {
+                const c = entities.reduce((acc, entity) => ({
+                  SYNCED: acc.SYNCED + (counts[entity]?.SYNCED || 0),
+                  FAILED: acc.FAILED + (counts[entity]?.FAILED || 0),
+                }), { SYNCED: 0, FAILED: 0 });
                 return (
                   <div key={kind} className="flex flex-wrap items-center justify-between gap-4 px-6 py-3.5">
                     <div className="flex items-center gap-6">
@@ -617,7 +628,10 @@ const AdminZohoSync = () => {
                 className="rounded-lg border border-gray-200 px-2 py-1.5 text-xs text-gray-700"
               >
                 <option value="">All entities</option>
-                {["CONTACT", "INVOICE", "PAYMENT", "DEPOSIT", "DEPOSIT_REFUND", "EXPENSE", "VENDOR"].map((e) => (
+                {[
+                  "CONTACT", "INVOICE", "CREDIT_NOTE", "PAYMENT", "DEPOSIT", "DEPOSIT_REFUND",
+                  "MANUAL_INVOICE", "MANUAL_PAYMENT", "EXPENSE", "VENDOR",
+                ].map((e) => (
                   <option key={e} value={e}>{e}</option>
                 ))}
               </select>
