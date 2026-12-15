@@ -7,7 +7,7 @@ import * as invoices from './zoho.invoices.js';
 import * as payments from './zoho.payments.js';
 import * as expenses from './zoho.expenses.js';
 import * as manual from './zoho.manual.js';
-import { getConfig, depositItemIdOf } from './zoho.config.js';
+import { getConfig, depositItemIdOf, rentalItemIdOf } from './zoho.config.js';
 
 /**
  * Where business events reach Zoho.
@@ -135,14 +135,16 @@ export const onDepositRefunded = guard('onDepositRefunded', async ({ booking, am
 });
 
 /**
- * Throws, for an admin about to create an invoice with a deposit, when Zoho
- * is connected but the deposit item is not mapped. Unlike the hooks this is
- * meant to fail: the push would fail anyway, and the admin is on the screen
- * to fix it.
+ * Throws, for an admin about to create an invoice, when Zoho is connected but
+ * an item the invoice would be billed as is not mapped. Unlike the hooks this
+ * is meant to fail: the push would fail anyway, and the admin is on the
+ * screen to fix it.
  */
-export const assertDepositItemMapped = async () => {
+export const assertManualInvoiceItemsMapped = async ({ rentalPlan, hasRental, hasDeposit }) => {
   if (!client.isConfigured()) return;
-  depositItemIdOf(await getConfig());
+  const config = await getConfig();
+  if (hasRental) rentalItemIdOf(config, rentalPlan);
+  if (hasDeposit) depositItemIdOf(config);
 };
 
 /** An admin created an invoice by hand: file it, and settle it when it was marked Paid. */

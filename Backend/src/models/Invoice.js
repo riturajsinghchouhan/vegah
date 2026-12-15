@@ -24,6 +24,9 @@ const invoiceSchema = new Schema({
   customerEmail: { type: String, trim: true, default: '' },
   customerPhone: { type: String, trim: true, default: '' },
   vehicleName: { type: String, trim: true, default: '' },
+  // Which Zoho rental item the rental line is billed as. Null on invoices
+  // created before plans were recorded.
+  rentalPlan: { type: String, enum: ['WEEKLY', 'MONTHLY', null], default: null },
   description: { type: String, trim: true, maxlength: 200, default: '' },
 
   date: { type: Date, required: true },

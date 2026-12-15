@@ -27,10 +27,14 @@ export const DEFAULT_CONFIG = {
   },
 
   // Zoho item ids. The item carries its own account, so a deposit billed as
-  // this item lands in the liability account the item is set up with rather
-  // than under Sales.
+  // its item lands in the liability account the item is set up with rather
+  // than under Sales, and each plan's rental lands in that plan's sales
+  // account. The tax on a rental line is still ours (see `taxes`), not the
+  // item's default.
   items: {
     securityDeposit: '',
+    weeklyRental: '',
+    monthlyRental: '',
   },
 
   // Zoho expense account ids, one per expense category we already record.
@@ -179,6 +183,37 @@ export const depositItemIdOf = (config) => {
   if (!itemId) throw new BadRequestError(DEPOSIT_ITEM_MISSING);
   return itemId;
 };
+
+export const RENTAL_PLANS = ['WEEKLY', 'MONTHLY'];
+
+/**
+ * A booking's plan from its legacy rentalType: DAILY is sold as Weekly and
+ * HOURLY as Monthly (see utils/pricing.js).
+ */
+export const rentalPlanOf = (rentalType) => {
+  const type = String(rentalType || '').toUpperCase();
+  if (type === 'DAILY' || type === 'WEEKLY') return 'WEEKLY';
+  if (type === 'HOURLY' || type === 'MONTHLY') return 'MONTHLY';
+  return null;
+};
+
+/** The Zoho item a rental line on this plan is billed as. Throws when unmapped. */
+export const rentalItemIdOf = (config, plan) => {
+  if (!RENTAL_PLANS.includes(plan)) throw new BadRequestError('Rental plan (Weekly or Monthly) is not known for this invoice');
+  const label = plan === 'WEEKLY' ? 'Weekly' : 'Monthly';
+  const itemId = plan === 'WEEKLY' ? config.items?.weeklyRental : config.items?.monthlyRental;
+  if (!itemId) {
+    throw new BadRequestError(`${label} rental item is not mapped in Zoho. Map it under Zoho Books -> Mapping -> ${label} rental item`);
+  }
+  return itemId;
+};
+
+/** Every item mapping still empty, for the admin screen. */
+export const missingItems = (config) => [
+  ['securityDeposit', 'Security deposit item'],
+  ['weeklyRental', 'Weekly rental item'],
+  ['monthlyRental', 'Monthly rental item'],
+].filter(([key]) => !config.items?.[key]).map(([, label]) => label);
 
 export const assertReadyFor = (config, entity) => {
   const missing = missingFor(config, entity);

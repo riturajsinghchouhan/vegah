@@ -56,6 +56,12 @@ const PUSH_TARGETS = [
   { kind: "expenses", label: "Expenses", entities: ["EXPENSE"] },
 ];
 
+const ITEM_FIELDS = [
+  { key: "securityDeposit", label: "Security deposit" },
+  { key: "weeklyRental", label: "Weekly rental" },
+  { key: "monthlyRental", label: "Monthly rental" },
+];
+
 const SAC_FIELDS = [
   { key: "rental", label: "Rental" },
   { key: "swap", label: "Battery swap" },
@@ -363,14 +369,14 @@ const AdminZohoSync = () => {
                 </div>
               )}
 
-              {Boolean(status?.missing?.invoice?.length || status?.missing?.payment?.length || status?.missing?.deposit?.length) && (
+              {Boolean(status?.missing?.invoice?.length || status?.missing?.payment?.length || status?.missing?.items?.length) && (
                 <div className="rounded-lg bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">
                   <p className="font-medium">Mapping incomplete</p>
                   <ul className="text-xs mt-1 list-disc list-inside space-y-0.5">
                     {[...new Set([
                       ...(status.missing.invoice || []),
                       ...(status.missing.payment || []),
-                      ...(status.missing.deposit || []),
+                      ...(status.missing.items || []),
                     ])].map((item) => (
                       <li key={item}>{item}</li>
                     ))}
@@ -501,31 +507,34 @@ const AdminZohoSync = () => {
               </div>
 
               <div>
-                <p className="text-xs font-semibold text-gray-900">Security deposit item</p>
+                <p className="text-xs font-semibold text-gray-900">Zoho items</p>
                 <p className="text-xs text-gray-500 mb-2">
-                  Zoho item every refundable deposit is billed as. Its account in Zoho must be the liability
-                  account, so the deposit is not booked as sales. Deposits are not pushed until this is mapped.
+                  The item each line is billed as, so it lands in that item&apos;s account in Zoho. The deposit item
+                  must post to the liability account. GST on rental lines still comes from the tax ids below.
+                  Nothing billed as an unmapped item is pushed.
                 </p>
                 <div className="grid gap-4 md:grid-cols-3">
-                  <Field label="Security deposit (item)">
-                    <select
-                      value={config.items?.securityDeposit || ""}
-                      onChange={(e) => patch(["items", "securityDeposit"], e.target.value)}
-                      className={selectClass}
-                    >
-                      <option value="">Not mapped</option>
-                      {(lookups?.items || []).map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.name}{item.accountName ? ` · ${item.accountName}` : ""}
-                        </option>
-                      ))}
-                      {/* Keeps a saved id visible before lookups are loaded. */}
-                      {config.items?.securityDeposit
-                        && !(lookups?.items || []).some((item) => item.id === config.items.securityDeposit) && (
-                        <option value={config.items.securityDeposit}>{config.items.securityDeposit}</option>
-                      )}
-                    </select>
-                  </Field>
+                  {ITEM_FIELDS.map(({ key, label }) => (
+                    <Field key={key} label={label}>
+                      <select
+                        value={config.items?.[key] || ""}
+                        onChange={(e) => patch(["items", key], e.target.value)}
+                        className={selectClass}
+                      >
+                        <option value="">Not mapped</option>
+                        {(lookups?.items || []).map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.name}{item.accountName ? ` · ${item.accountName}` : ""}
+                          </option>
+                        ))}
+                        {/* Keeps a saved id visible before lookups are loaded. */}
+                        {config.items?.[key]
+                          && !(lookups?.items || []).some((item) => item.id === config.items[key]) && (
+                          <option value={config.items[key]}>{config.items[key]}</option>
+                        )}
+                      </select>
+                    </Field>
+                  ))}
                 </div>
               </div>
 

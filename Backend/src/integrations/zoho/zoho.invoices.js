@@ -6,7 +6,10 @@ import { isInterStateSupply } from '../../utils/gst.js';
 import * as taxInvoiceService from '../../modules/finance/taxInvoice.service.js';
 import * as client from './zoho.client.js';
 import * as customers from './zoho.customers.js';
-import { getConfig, assertReadyFor, taxIdForRate, depositItemIdOf } from './zoho.config.js';
+import Booking from '../../models/Booking.js';
+import {
+  getConfig, assertReadyFor, taxIdForRate, depositItemIdOf, rentalItemIdOf, rentalPlanOf,
+} from './zoho.config.js';
 
 /**
  * Tax invoices and credit notes as Zoho documents.
@@ -19,7 +22,10 @@ import { getConfig, assertReadyFor, taxIdForRate, depositItemIdOf } from './zoho
 
 const toZohoDate = (date) => new Date(date).toISOString().slice(0, 10);
 
-const buildLineItems = (document, config, isInterState) => document.lineItems.map((item) => {
+// The rental itself -- base or extension -- as opposed to the fees around it.
+const isRentalLine = (item) => item.unit === 'rental';
+
+const buildLineItems = (document, config, isInterState, rentalPlan) => document.lineItems.map((item) => {
   const line = {
     name: item.name,
     description: item.description || '',
@@ -28,6 +34,9 @@ const buildLineItems = (document, config, isInterState) => document.lineItems.ma
     unit: item.unit || 'nos',
     hsn_or_sac: item.sac || '',
   };
+
+  // Billed as the plan's item, so it lands in that plan's sales account.
+  if (isRentalLine(item)) line.item_id = rentalItemIdOf(config, rentalPlan);
 
   // A zero-rated line carries no tax id at all; Zoho rejects a null one.
   const rate = Number(item.taxRate) || 0;
@@ -46,7 +55,11 @@ const buildLineItems = (document, config, isInterState) => document.lineItems.ma
   return line;
 });
 
-export const buildPayload = (document, customerId, config) => {
+/**
+ * `rentalPlan` (WEEKLY or MONTHLY) picks the item a rental line is billed as;
+ * a document with no rental line does not need one.
+ */
+export const buildPayload = (document, customerId, config, { rentalPlan = null } = {}) => {
   // The same rule the ledger used when it split this document's tax, so the
   // Zoho copy cannot land under a different head than the original.
   const isInterState = isInterStateSupply({
@@ -62,7 +75,7 @@ export const buildPayload = (document, customerId, config) => {
     gst_treatment: document.gstTreatment,
     // Our line rates exclude tax; Zoho must not re-derive them as inclusive.
     is_inclusive_tax: false,
-    line_items: buildLineItems(document, config, isInterState),
+    line_items: buildLineItems(document, config, isInterState, rentalPlan),
     reference_number: document.bookingId || '',
     notes: document.documentType === 'CREDIT_NOTE' ? (document.reason || '') : '',
   };
@@ -94,6 +107,13 @@ export const buildPayload = (document, customerId, config) => {
   }
 
   return payload;
+};
+
+/** The plan of the booking a tax document bills, when it has a rental line. */
+const rentalPlanFor = async (document) => {
+  if (!document.lineItems.some(isRentalLine)) return null;
+  const booking = document.booking ? await Booking.findById(document.booking).select('rentalType') : null;
+  return rentalPlanOf(booking?.rentalType);
 };
 
 const recordFor = async (entity, localId, localModel) => {
@@ -142,7 +162,9 @@ export const alignInvoiceTotal = async (document, { entity = 'INVOICE' } = {}) =
   let base = record.payload;
   if (!base) {
     const config = await getConfig();
-    base = buildPayload(document, await customers.customerIdFor(document.user), config);
+    base = buildPayload(document, await customers.customerIdFor(document.user), config, {
+      rentalPlan: await rentalPlanFor(document),
+    });
   }
   const payload = {
     ...base,
@@ -187,7 +209,7 @@ export const pushDocument = async (documentOrId, { force = false } = {}) => {
 
   try {
     const customerId = await customers.customerIdFor(document.user);
-    const payload = buildPayload(document, customerId, config);
+    const payload = buildPayload(document, customerId, config, { rentalPlan: await rentalPlanFor(document) });
     const params = config.useOwnInvoiceNumbers ? { ignore_auto_number_generation: true } : {};
 
     const path = isCreditNote ? '/creditnotes' : '/invoices';

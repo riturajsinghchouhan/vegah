@@ -9,6 +9,7 @@ const EMPTY_INVOICE_FORM = {
   customerEmail: "",
   bookingId: "",
   vehicleName: "",
+  rentalPlan: "",
   description: "",
   baseAmount: "",
   serviceFee: "",
@@ -217,6 +218,7 @@ export default function AdminTaxBilling() {
     e.preventDefault();
     if (!createForm.customerName.trim()) return alert("Customer name is required");
     if (toNum(createForm.baseAmount) <= 0) return alert("Base amount must be greater than 0");
+    if (!createForm.rentalPlan) return alert("Select the rental plan (Weekly or Monthly)");
     try {
       setCreating(true);
       const created = await adminService.createInvoice(createForm);
@@ -630,6 +632,14 @@ export default function AdminTaxBilling() {
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Invoice Date</label>
                 <input type="date" value={createForm.date} onChange={setField("date")} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Rental Plan <span className="text-rose-500">*</span></label>
+                <select value={createForm.rentalPlan} onChange={setField("rentalPlan")} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white" required>
+                  <option value="">Select plan…</option>
+                  <option value="WEEKLY">Weekly</option>
+                  <option value="MONTHLY">Monthly</option>
+                </select>
               </div>
               <div className="sm:col-span-2">
                 <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>

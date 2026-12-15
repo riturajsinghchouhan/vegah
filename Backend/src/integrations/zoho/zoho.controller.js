@@ -51,7 +51,7 @@ export const getStatus = async (req, res, next) => {
         invoice: config.missingFor(mapping, 'INVOICE'),
         payment: config.missingFor(mapping, 'PAYMENT'),
         expense: config.missingFor(mapping, 'EXPENSE'),
-        deposit: mapping.items?.securityDeposit ? [] : ['Security deposit item (needed for every security deposit)'],
+        items: config.missingItems(mapping),
       },
       counts: byEntity,
     });

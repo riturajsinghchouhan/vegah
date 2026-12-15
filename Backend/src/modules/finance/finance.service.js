@@ -396,9 +396,18 @@ export const createInvoice = async (body = {}, adminId) => {
     if (Number.isNaN(date.getTime())) throw new BadRequestError('Invalid invoice date');
   }
 
+  const rentalPlan = String(body.rentalPlan || '').toUpperCase();
+  if (baseAmount > 0 && !['WEEKLY', 'MONTHLY'].includes(rentalPlan)) {
+    throw new BadRequestError('Select the rental plan (Weekly or Monthly)');
+  }
+
   // Checked before the invoice exists, so the admin is told to map the Zoho
-  // deposit item instead of being left with an invoice that cannot be pushed.
-  if (securityDeposit > 0) await zohoHooks.assertDepositItemMapped();
+  // item instead of being left with an invoice that cannot be pushed.
+  await zohoHooks.assertManualInvoiceItemsMapped({
+    rentalPlan,
+    hasRental: baseAmount > 0,
+    hasDeposit: securityDeposit > 0,
+  });
 
   const invoice = await Invoice.create({
     source: 'MANUAL',
@@ -408,6 +417,7 @@ export const createInvoice = async (body = {}, adminId) => {
     customerEmail: String(body.customerEmail || '').trim(),
     customerPhone: String(body.customerPhone || '').trim(),
     vehicleName: String(body.vehicleName || '').trim(),
+    rentalPlan: baseAmount > 0 ? rentalPlan : null,
     description: String(body.description || '').trim(),
     date,
     baseAmount,

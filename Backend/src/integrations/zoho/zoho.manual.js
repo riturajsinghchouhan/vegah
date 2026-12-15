@@ -90,13 +90,13 @@ const customerIdFor = async (invoice, config) => {
 /** The manual invoice shaped like an issued tax document, which is what the shared payload builder reads. */
 const asDocument = (invoice, config) => {
   const rate = Number.parseFloat(invoice.gstRate) || 0;
-  const line = (name, amount, sac) => ({
-    name, description: invoice.description || '', rate: amount, quantity: 1, unit: 'nos', sac, taxRate: rate,
+  const line = (name, amount, sac, unit = 'nos') => ({
+    name, description: invoice.description || '', rate: amount, quantity: 1, unit, sac, taxRate: rate,
   });
 
   const lineItems = [];
   if (invoice.baseAmount > 0) {
-    lineItems.push(line(invoice.vehicleName ? `Rental - ${invoice.vehicleName}` : 'Vehicle rental', invoice.baseAmount, config.sac?.rental));
+    lineItems.push(line(invoice.vehicleName ? `Rental - ${invoice.vehicleName}` : 'Vehicle rental', invoice.baseAmount, config.sac?.rental, 'rental'));
   }
   if (invoice.serviceFee > 0) lineItems.push(line('Service fee', invoice.serviceFee, config.sac?.serviceFee));
   if (invoice.platformFee > 0) lineItems.push(line('Platform fee', invoice.platformFee, config.sac?.platformFee));
@@ -135,7 +135,7 @@ export const pushManualInvoice = async (invoiceOrId, { force = false } = {}) => 
     if (!document.lineItems.length) throw new BadRequestError('Invoice has no amount to bill');
 
     const customerId = await customerIdFor(invoice, config);
-    const payload = invoices.buildPayload(document, customerId, config);
+    const payload = invoices.buildPayload(document, customerId, config, { rentalPlan: invoice.rentalPlan });
     const params = config.useOwnInvoiceNumbers ? { ignore_auto_number_generation: true } : {};
 
     const created = (await client.post('/invoices', payload, params)).invoice;
