@@ -52,7 +52,7 @@ const EXPENSE_CATEGORIES = [
 const PUSH_TARGETS = [
   { kind: "customers", label: "Riders", entities: ["CONTACT"] },
   { kind: "invoices", label: "Invoices", entities: ["INVOICE", "MANUAL_INVOICE"] },
-  { kind: "payments", label: "Payments", entities: ["PAYMENT", "MANUAL_PAYMENT"] },
+  { kind: "payments", label: "Payments", entities: ["PAYMENT", "MANUAL_PAYMENT", "DEPOSIT", "DEPOSIT_INVOICE"] },
   { kind: "expenses", label: "Expenses", entities: ["EXPENSE"] },
 ];
 
@@ -172,7 +172,7 @@ const AdminZohoSync = () => {
     setBusy("lookups");
     try {
       setLookups(await adminService.getZohoLookups());
-      notify("success", "Accounts and taxes loaded from Zoho");
+      notify("success", "Accounts, items and taxes loaded from Zoho");
     } catch (error) {
       notify("error", error?.response?.data?.message || error.message);
     } finally {
@@ -501,25 +501,28 @@ const AdminZohoSync = () => {
               </div>
 
               <div>
-                <p className="text-xs font-semibold text-gray-900">Security deposit account</p>
+                <p className="text-xs font-semibold text-gray-900">Security deposit item</p>
                 <p className="text-xs text-gray-500 mb-2">
-                  Liability account the refundable deposit on an invoice is posted to, so it is not booked as sales.
+                  Zoho item every refundable deposit is billed as. Its account in Zoho must be the liability
+                  account, so the deposit is not booked as sales. Deposits are not pushed until this is mapped.
                 </p>
                 <div className="grid gap-4 md:grid-cols-3">
-                  <Field label="Security deposit (liability)">
+                  <Field label="Security deposit (item)">
                     <select
-                      value={config.accounts?.securityDeposit || ""}
-                      onChange={(e) => patch(["accounts", "securityDeposit"], e.target.value)}
+                      value={config.items?.securityDeposit || ""}
+                      onChange={(e) => patch(["items", "securityDeposit"], e.target.value)}
                       className={selectClass}
                     >
                       <option value="">Not mapped</option>
-                      {(lookups?.liabilityAccounts || []).map((a) => (
-                        <option key={a.id} value={a.id}>{a.name}</option>
+                      {(lookups?.items || []).map((item) => (
+                        <option key={item.id} value={item.id}>
+                          {item.name}{item.accountName ? ` · ${item.accountName}` : ""}
+                        </option>
                       ))}
                       {/* Keeps a saved id visible before lookups are loaded. */}
-                      {config.accounts?.securityDeposit
-                        && !(lookups?.liabilityAccounts || []).some((a) => a.id === config.accounts.securityDeposit) && (
-                        <option value={config.accounts.securityDeposit}>{config.accounts.securityDeposit}</option>
+                      {config.items?.securityDeposit
+                        && !(lookups?.items || []).some((item) => item.id === config.items.securityDeposit) && (
+                        <option value={config.items.securityDeposit}>{config.items.securityDeposit}</option>
                       )}
                     </select>
                   </Field>
@@ -629,7 +632,8 @@ const AdminZohoSync = () => {
               >
                 <option value="">All entities</option>
                 {[
-                  "CONTACT", "INVOICE", "CREDIT_NOTE", "PAYMENT", "DEPOSIT", "DEPOSIT_REFUND",
+                  "CONTACT", "INVOICE", "CREDIT_NOTE", "PAYMENT", "DEPOSIT", "DEPOSIT_INVOICE",
+                  "DEPOSIT_CREDIT_NOTE", "DEPOSIT_REFUND",
                   "MANUAL_INVOICE", "MANUAL_PAYMENT", "EXPENSE", "VENDOR",
                 ].map((e) => (
                   <option key={e} value={e}>{e}</option>

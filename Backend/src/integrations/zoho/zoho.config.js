@@ -24,8 +24,12 @@ export const DEFAULT_CONFIG = {
     cash: '',
     // Where an unmatched or wallet-funded receipt is parked.
     wallet: '',
-    // Liability account a refundable deposit billed on an invoice is credited
-    // to. Left unmapped, Zoho files the line under Sales and it is taxed as income.
+  },
+
+  // Zoho item ids. The item carries its own account, so a deposit billed as
+  // this item lands in the liability account the item is set up with rather
+  // than under Sales.
+  items: {
     securityDeposit: '',
   },
 
@@ -103,7 +107,7 @@ const normaliseTaxes = (stored) => {
 /** Shallow-merges stored settings over the defaults, one level into each group. */
 const merge = (stored = {}) => {
   const result = { ...DEFAULT_CONFIG, ...stored };
-  for (const key of ['accounts', 'sac', 'expenseAccounts']) {
+  for (const key of ['accounts', 'items', 'sac', 'expenseAccounts']) {
     result[key] = { ...DEFAULT_CONFIG[key], ...(isObject(stored[key]) ? stored[key] : {}) };
   }
   result.taxes = normaliseTaxes(stored.taxes);
@@ -145,6 +149,9 @@ export const missingFor = (config, entity) => {
     if (!config.accounts?.bank) missing.push('Bank account id');
     if (!config.accounts?.cash) missing.push('Cash account id');
   }
+  if (entity === 'DEPOSIT' && !config.items?.securityDeposit) {
+    missing.push('Security deposit item');
+  }
   if (entity === 'EXPENSE') {
     if (!config.accounts?.bank) missing.push('Bank account id');
     if (!config.accounts?.cash) missing.push('Cash account id');
@@ -158,6 +165,20 @@ export const missingFor = (config, entity) => {
 /** The expense account for a category, falling back to the default. */
 export const expenseAccountFor = (config, category) =>
   config.expenseAccounts?.[category] || config.expenseAccounts?.OTHER || null;
+
+export const DEPOSIT_ITEM_MISSING =
+  'Security deposit item is not mapped in Zoho. Map it under Zoho Books -> Mapping -> Security deposit item';
+
+/**
+ * The Zoho item a security deposit is billed as. Throws rather than falling
+ * back to an account: a deposit line with no item is exactly what this mapping
+ * exists to stop.
+ */
+export const depositItemIdOf = (config) => {
+  const itemId = config.items?.securityDeposit;
+  if (!itemId) throw new BadRequestError(DEPOSIT_ITEM_MISSING);
+  return itemId;
+};
 
 export const assertReadyFor = (config, entity) => {
   const missing = missingFor(config, entity);

@@ -6,7 +6,6 @@ import { NotFoundError, BadRequestError } from '../../utils/errors.js';
 import * as client from './zoho.client.js';
 import * as customers from './zoho.customers.js';
 import * as invoices from './zoho.invoices.js';
-import * as lookups from './zoho.lookups.js';
 import { zohoModeOf, depositAccountFor } from './zoho.payments.js';
 import { getConfig, assertReadyFor } from './zoho.config.js';
 
@@ -88,27 +87,6 @@ const customerIdFor = async (invoice, config) => {
   return record.zohoId;
 };
 
-/**
- * The liability account the deposit line is credited to. When none is mapped,
- * a single active liability account named like a deposit is adopted, because
- * that is the only account this line can belong to; anything less certain is
- * left for the admin to map rather than guessed.
- */
-const withDepositAccount = async (config) => {
-  if (config.accounts?.securityDeposit) return config;
-
-  const candidates = (await lookups.listLiabilityAccounts())
-    .filter((account) => /deposit/i.test(account.name));
-  if (candidates.length !== 1) {
-    throw new BadRequestError(
-      'No Zoho account mapped for security deposit. Map one under Zoho Books -> Mapping -> Security deposit account'
-    );
-  }
-
-  logger.info(`Zoho security deposit account not mapped; using "${candidates[0].name}"`);
-  return { ...config, accounts: { ...config.accounts, securityDeposit: candidates[0].id } };
-};
-
 /** The manual invoice shaped like an issued tax document, which is what the shared payload builder reads. */
 const asDocument = (invoice, config) => {
   const rate = Number.parseFloat(invoice.gstRate) || 0;
@@ -157,8 +135,7 @@ export const pushManualInvoice = async (invoiceOrId, { force = false } = {}) => 
     if (!document.lineItems.length) throw new BadRequestError('Invoice has no amount to bill');
 
     const customerId = await customerIdFor(invoice, config);
-    const payloadConfig = document.depositLine > 0 ? await withDepositAccount(config) : config;
-    const payload = invoices.buildPayload(document, customerId, payloadConfig);
+    const payload = invoices.buildPayload(document, customerId, config);
     const params = config.useOwnInvoiceNumbers ? { ignore_auto_number_generation: true } : {};
 
     const created = (await client.post('/invoices', payload, params)).invoice;

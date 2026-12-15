@@ -2,6 +2,7 @@ import ZohoSync from '../../models/ZohoSync.js';
 import TaxInvoice from '../../models/TaxInvoice.js';
 import Payment from '../../models/Payment.js';
 import Booking from '../../models/Booking.js';
+import logger from '../../utils/logger.js';
 import { NotFoundError, BadRequestError } from '../../utils/errors.js';
 import * as client from './zoho.client.js';
 import * as customers from './zoho.customers.js';
@@ -12,10 +13,15 @@ import { getConfig, assertReadyFor } from './zoho.config.js';
  * Money received, and deposits returned.
  *
  * Zoho draws a hard line that the rest of this app does not: a payment against
- * an invoice is revenue collection, while a security deposit is an advance --
- * a liability that attracts no GST until it is either refunded or forfeited.
- * They go through the same endpoint and are told apart by `is_advance_payment`,
- * so keeping them in one module keeps that distinction in one place.
+ * a rental invoice is revenue collection, while a security deposit is a
+ * liability that attracts no GST until it is either refunded or forfeited. The
+ * deposit is billed on an invoice of its own as the mapped deposit item, whose
+ * account is that liability, so keeping both in one module keeps that
+ * distinction in one place.
+ *
+ * Deposits pushed before the item existed went in as customer advances
+ * (`is_advance_payment`) and stay that way; their refunds still go against
+ * the advance.
  */
 
 const toZohoDate = (date) => new Date(date).toISOString().slice(0, 10);
@@ -77,7 +83,7 @@ export const pushPayment = async (paymentOrId, { force = false } = {}) => {
     : await Payment.findById(paymentOrId);
   if (!payment) throw new NotFoundError('Payment not found');
 
-  // A deferred deposit is an advance, not money against an invoice.
+  // A deferred deposit is paid against its own deposit invoice.
   if (payment.purpose === 'DEPOSIT') return pushDeposit(payment.booking, { force });
 
   const localId = String(payment._id);
@@ -106,7 +112,7 @@ export const pushPayment = async (paymentOrId, { force = false } = {}) => {
     if (!accountId) throw new BadRequestError(`No Zoho account mapped for payment method ${payment.method}`);
 
     // The rental payment carries the security deposit too, and that part is
-    // already in Zoho as an advance (pushDeposit). Sending it again here
+    // already in Zoho against its deposit invoice (pushDeposit). Sending it again here
     // would count the same money twice. Not so when the rider deferred the
     // deposit: then the rental payment never included it.
     const booking = payment.purpose === 'EXTENSION'
@@ -150,12 +156,83 @@ export const pushPayment = async (paymentOrId, { force = false } = {}) => {
 };
 
 /**
- * Records a security deposit as a customer advance.
+ * The rental invoice's GST particulars, which the deposit invoice and its
+ * credit note repeat so Zoho reads them as the same customer and supply.
+ */
+const depositDocumentFor = async (booking, fields, config) => {
+  const rental = await TaxInvoice.findOne({
+    booking: booking._id,
+    documentType: 'INVOICE',
+    part: { $in: ['BASE', null] },
+  }).select('placeOfSupply gstTreatment customer');
+
+  return {
+    bookingId: booking.bookingId,
+    placeOfSupply: rental?.placeOfSupply || config.supplierStateCode,
+    gstTreatment: rental?.gstTreatment || 'consumer',
+    customer: rental?.customer,
+    discountAmount: 0,
+    lineItems: [],
+    ...fields,
+  };
+};
+
+/**
+ * The deposit billed as the mapped deposit item, on an invoice of its own.
  *
- * Sent with no `invoices` and `is_advance_payment`, so Zoho holds it as a
- * liability rather than income. This is the single correction that most changes
- * the filed numbers: a deposit booked as revenue would be taxed, and it is not
- * a supply at all until it is forfeited.
+ * Kept off the rental invoice because that one is a filed GST document whose
+ * total must match what the rider was invoiced, and because a deferred deposit
+ * is paid long after it. Returns the Zoho invoice id.
+ */
+const pushDepositInvoice = async (booking, { customerId, amount, date, config }) => {
+  const record = await recordFor('DEPOSIT_INVOICE', String(booking._id), 'Booking');
+  if (record.zohoId) return record.zohoId;
+
+  record.attempts += 1;
+  record.lastAttemptAt = new Date();
+
+  try {
+    const document = await depositDocumentFor(booking, {
+      documentType: 'INVOICE',
+      invoiceNumber: `DEP-${booking.bookingId}`,
+      date,
+      depositLine: amount,
+    }, config);
+    const payload = invoices.buildPayload(document, customerId, config);
+    const params = config.useOwnInvoiceNumbers ? { ignore_auto_number_generation: true } : {};
+
+    const created = (await client.post('/invoices', payload, params)).invoice;
+    record.zohoId = created.invoice_id;
+    record.zohoNumber = created.invoice_number;
+    record.payload = payload;
+    await record.save();
+
+    try {
+      await client.post(`/invoices/${record.zohoId}/status/sent`);
+    } catch (error) {
+      logger.warn(`Zoho deposit invoice ${record.zohoNumber} created but not marked sent: ${error.message}`);
+    }
+
+    record.status = 'SYNCED';
+    record.syncedAt = new Date();
+    record.lastError = null;
+    await record.save();
+    return record.zohoId;
+  } catch (error) {
+    record.status = 'FAILED';
+    record.lastError = error.message;
+    await record.save();
+    throw error;
+  }
+};
+
+/**
+ * Records a security deposit: invoiced as the deposit item, then paid.
+ *
+ * The item posts to a liability account, so Zoho holds the deposit as owed to
+ * the rider rather than as income. This is the single correction that most
+ * changes the filed numbers: a deposit booked as revenue would be taxed, and
+ * it is not a supply at all until it is forfeited.
  */
 export const pushDeposit = async (bookingOrId, { force = false } = {}) => {
   const booking = typeof bookingOrId === 'object' && bookingOrId?._id
@@ -191,14 +268,17 @@ export const pushDeposit = async (bookingOrId, { force = false } = {}) => {
     const accountId = depositAccountFor(method, config);
     if (!accountId) throw new BadRequestError(`No Zoho account mapped for ${method}`);
 
+    const date = toZohoDate(depositPayment?.paidAt || booking.actualPickupAt || booking.startDate || new Date());
+    const zohoInvoiceId = await pushDepositInvoice(booking, { customerId, amount, date, config });
+
     const payload = {
       customer_id: customerId,
       payment_mode: zohoModeOf(method),
       amount,
-      date: toZohoDate(depositPayment?.paidAt || booking.actualPickupAt || booking.startDate || new Date()),
+      date,
       reference_number: `DEP-${booking.bookingId}`,
       account_id: accountId,
-      is_advance_payment: true,
+      invoices: [{ invoice_id: zohoInvoiceId, amount_applied: amount }],
       description: `Security deposit, booking ${booking.bookingId}`,
     };
 
@@ -220,7 +300,60 @@ export const pushDeposit = async (bookingOrId, { force = false } = {}) => {
 };
 
 /**
- * Refunds a deposit against the advance it was collected as.
+ * The amount being returned, credited against the deposit invoice as the same
+ * item, so it comes off the liability. Returns the Zoho credit note id. What
+ * is kept back (netted against a late fee or damage) is not credited.
+ */
+const pushDepositCreditNote = async (booking, { depositInvoice, amount, date, reason, config }) => {
+  const record = await recordFor('DEPOSIT_CREDIT_NOTE', String(booking._id), 'Booking');
+  if (record.zohoId) return record.zohoId;
+
+  record.attempts += 1;
+  record.lastAttemptAt = new Date();
+
+  try {
+    const document = await depositDocumentFor(booking, {
+      documentType: 'CREDIT_NOTE',
+      invoiceNumber: `CN-DEP-${booking.bookingId}`,
+      date,
+      depositLine: amount,
+      reason: reason || 'Security deposit returned',
+    }, config);
+    const payload = invoices.buildPayload(document, depositInvoice.payload.customer_id, config);
+    const params = {
+      invoice_id: depositInvoice.zohoId,
+      ...(config.useOwnInvoiceNumbers ? { ignore_auto_number_generation: true } : {}),
+    };
+
+    const created = (await client.post('/creditnotes', payload, params)).creditnote;
+    record.zohoId = created.creditnote_id;
+    record.zohoNumber = created.creditnote_number;
+    record.payload = payload;
+    await record.save();
+
+    try {
+      await client.post(`/creditnotes/${record.zohoId}/status/open`);
+    } catch (error) {
+      logger.warn(`Zoho deposit credit note ${record.zohoNumber} created but not opened: ${error.message}`);
+    }
+
+    record.status = 'SYNCED';
+    record.syncedAt = new Date();
+    record.lastError = null;
+    await record.save();
+    return record.zohoId;
+  } catch (error) {
+    record.status = 'FAILED';
+    record.lastError = error.message;
+    await record.save();
+    throw error;
+  }
+};
+
+/**
+ * Refunds a deposit: credited and paid out against its deposit invoice, or,
+ * for a deposit pushed as an advance before the deposit item existed, against
+ * that advance.
  *
  * Keyed by booking rather than by any refund row, because a deposit is settled
  * once per rental; `amount` is whatever survived a late fee or damage netting.
@@ -232,12 +365,15 @@ export const refundDeposit = async ({ bookingId, amount, date, reason, mode = 'C
   const value = round(amount);
   if (value <= 0) throw new BadRequestError('Refund amount must be positive');
 
-  const depositRecord = await ZohoSync.findOne({ entity: 'DEPOSIT', localId: String(booking._id) });
+  const localId = String(booking._id);
+  const [depositRecord, depositInvoice] = await Promise.all([
+    ZohoSync.findOne({ entity: 'DEPOSIT', localId }),
+    ZohoSync.findOne({ entity: 'DEPOSIT_INVOICE', localId }),
+  ]);
   if (!depositRecord?.zohoId) {
     throw new BadRequestError('The deposit was never pushed to Zoho, so there is nothing to refund against');
   }
 
-  const localId = String(booking._id);
   const record = await recordFor('DEPOSIT_REFUND', localId, 'Booking');
   if (record.zohoId) return record.zohoId;
 
@@ -260,8 +396,16 @@ export const refundDeposit = async ({ bookingId, amount, date, reason, mode = 'C
       description: reason || 'Deposit returned at checkout',
     };
 
-    const data = await client.post(`/customerpayments/${depositRecord.zohoId}/refunds`, payload);
-    record.zohoId = data.refund?.payment_refund_id || data.payment_refund?.payment_refund_id || depositRecord.zohoId;
+    if (depositInvoice?.zohoId) {
+      const creditNoteId = await pushDepositCreditNote(booking, {
+        depositInvoice, amount: value, date: payload.date, reason, config,
+      });
+      const data = await client.post(`/creditnotes/${creditNoteId}/refunds`, payload);
+      record.zohoId = data.creditnote_refund?.creditnote_refund_id || creditNoteId;
+    } else {
+      const data = await client.post(`/customerpayments/${depositRecord.zohoId}/refunds`, payload);
+      record.zohoId = data.refund?.payment_refund_id || data.payment_refund?.payment_refund_id || depositRecord.zohoId;
+    }
     record.status = 'SYNCED';
     record.syncedAt = new Date();
     record.lastError = null;
@@ -284,16 +428,16 @@ export const pushPendingPayments = async ({ limit = 50 } = {}) => {
   const payments = await Payment.find({
     _id: { $nin: synced },
     status: 'SUCCESS',
-    // Deferred deposits go with the held deposits below, as advances.
+    // Deferred deposits go with the held deposits below.
     purpose: { $ne: 'DEPOSIT' },
     booking: { $in: invoicedBookings },
   }).sort({ paidAt: 1 }).limit(limit);
 
   const result = { attempted: payments.length, synced: 0, failed: 0, errors: [] };
 
-  // Deposits still held for an invoiced rental go first, so the rental
+  // Deposits still held for an invoiced rental, so the rental
   // payments below -- which leave the deposit out -- add up. One already
-  // returned is not sent: it would sit in Zoho as an advance nobody owes.
+  // returned is not sent: it would sit in Zoho as a deposit nobody owes.
   // localId is a string, so the synced set is filtered here rather than in
   // the query, where it would never match an ObjectId.
   const syncedDeposits = new Set(await ZohoSync.find({ entity: 'DEPOSIT', status: 'SYNCED' }).distinct('localId'));

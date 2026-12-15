@@ -18,16 +18,18 @@ export const listDepositAccounts = async () => {
     }));
 };
 
-/** Liability accounts, for the security deposit billed on an invoice. */
-export const listLiabilityAccounts = async () => {
-  const data = await client.get('/chartofaccounts', { filter_by: 'AccountType.Active' });
-  return (data.chartofaccounts || [])
-    .filter((account) => ['other_current_liability', 'other_liability', 'long_term_liability'].includes(account.account_type))
-    .map((account) => ({
-      id: account.account_id,
-      name: account.account_name,
-      type: account.account_type,
-    }));
+/**
+ * Active items, for the security deposit. The item carries the account it
+ * posts to, which is shown so the admin can see the deposit item lands in a
+ * liability account and not in sales.
+ */
+export const listItems = async () => {
+  const data = await client.get('/items', { filter_by: 'Status.Active', per_page: 200 });
+  return (data.items || []).map((item) => ({
+    id: item.item_id,
+    name: item.name,
+    accountName: item.account_name || '',
+  }));
 };
 
 /** Expense accounts, for mapping each expense category in module 4. */
@@ -72,11 +74,11 @@ export const listTaxes = async () => {
 };
 
 export const listAll = async () => {
-  const [depositAccounts, liabilityAccounts, expenseAccounts, taxes] = await Promise.all([
+  const [depositAccounts, items, expenseAccounts, taxes] = await Promise.all([
     listDepositAccounts(),
-    listLiabilityAccounts(),
+    listItems(),
     listExpenseAccounts(),
     listTaxes(),
   ]);
-  return { depositAccounts, liabilityAccounts, expenseAccounts, taxes };
+  return { depositAccounts, items, expenseAccounts, taxes };
 };

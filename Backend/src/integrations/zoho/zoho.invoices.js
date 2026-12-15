@@ -6,7 +6,7 @@ import { isInterStateSupply } from '../../utils/gst.js';
 import * as taxInvoiceService from '../../modules/finance/taxInvoice.service.js';
 import * as client from './zoho.client.js';
 import * as customers from './zoho.customers.js';
-import { getConfig, assertReadyFor, taxIdForRate } from './zoho.config.js';
+import { getConfig, assertReadyFor, taxIdForRate, depositItemIdOf } from './zoho.config.js';
 
 /**
  * Tax invoices and credit notes as Zoho documents.
@@ -67,15 +67,12 @@ export const buildPayload = (document, customerId, config) => {
     notes: document.documentType === 'CREDIT_NOTE' ? (document.reason || '') : '',
   };
 
-  // A refundable deposit billed on the invoice itself: a line with no tax id,
-  // because it is not a supply and attracts no GST, posted to a liability
-  // account so it is not counted as income.
+  // A refundable deposit: billed as the mapped deposit item, which posts to
+  // the liability account it is set up with in Zoho, so it is not counted as
+  // income. No tax id, because it is not a supply and attracts no GST.
   if (document.depositLine > 0) {
-    const accountId = config.accounts?.securityDeposit;
-    if (!accountId) throw new BadRequestError('No Zoho account mapped for security deposit');
     payload.line_items.push({
-      account_id: accountId,
-      name: 'Security Deposit (refundable)',
+      item_id: depositItemIdOf(config),
       description: 'Refundable security deposit, not subject to GST',
       rate: document.depositLine,
       quantity: 1,

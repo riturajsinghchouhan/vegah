@@ -7,6 +7,7 @@ import * as invoices from './zoho.invoices.js';
 import * as payments from './zoho.payments.js';
 import * as expenses from './zoho.expenses.js';
 import * as manual from './zoho.manual.js';
+import { getConfig, depositItemIdOf } from './zoho.config.js';
 
 /**
  * Where business events reach Zoho.
@@ -54,9 +55,8 @@ const issueAndPush = async (booking) => {
   errors.forEach((message) => logger.error(`Tax invoice for ${booking.bookingId} not issued: ${message}`));
   if (!documents.length) return;
 
-  // The deposit is pushed first so it lands as an advance rather than being
-  // swept into the invoice payment that follows. It is collected together
-  // with the rental, so it goes once the rental is invoiced.
+  // The deposit goes on an invoice of its own, as the deposit item. It is
+  // collected together with the rental, so it goes once the rental is invoiced.
   const rentalInvoiced = documents.some((document) => (document.part || 'BASE') === 'BASE');
   if (rentalInvoiced && Number(booking.securityDeposit) > 0) {
     await push('deposit', () => payments.pushDeposit(booking));
@@ -67,7 +67,7 @@ const issueAndPush = async (booking) => {
   }
 
   // Each settled payment is applied to the invoice it paid for.
-  // A deferred deposit's own payment is not one of them: it is an advance.
+  // A deferred deposit's own payment is not one of them: it pays the deposit invoice.
   const successful = await Payment.find({ booking: booking._id, status: 'SUCCESS', purpose: { $ne: 'DEPOSIT' } });
   for (const payment of successful) {
     await push(`payment ${payment._id}`, () => payments.pushPayment(payment));
@@ -117,8 +117,8 @@ export const onBookingCancelled = guard('onBookingCancelled', async (booking, re
 });
 
 /**
- * A deposit the rider deferred has now been paid. It goes to Zoho as an
- * advance on its own; pushDeposit skips a deferred deposit until this point.
+ * A deposit the rider deferred has now been paid. It goes to Zoho on its own
+ * deposit invoice; pushDeposit skips a deferred deposit until this point.
  */
 export const onDepositPaid = guard('onDepositPaid', async (booking) => {
   await push('deferred deposit', () => payments.pushDeposit(booking));
@@ -133,6 +133,17 @@ export const onDepositRefunded = guard('onDepositRefunded', async ({ booking, am
     mode: mode || booking.paymentMethod,
   }));
 });
+
+/**
+ * Throws, for an admin about to create an invoice with a deposit, when Zoho
+ * is connected but the deposit item is not mapped. Unlike the hooks this is
+ * meant to fail: the push would fail anyway, and the admin is on the screen
+ * to fix it.
+ */
+export const assertDepositItemMapped = async () => {
+  if (!client.isConfigured()) return;
+  depositItemIdOf(await getConfig());
+};
 
 /** An admin created an invoice by hand: file it, and settle it when it was marked Paid. */
 export const onManualInvoiceCreated = guard('onManualInvoiceCreated', async (invoice) => {

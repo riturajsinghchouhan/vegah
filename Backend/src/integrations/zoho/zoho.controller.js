@@ -51,9 +51,7 @@ export const getStatus = async (req, res, next) => {
         invoice: config.missingFor(mapping, 'INVOICE'),
         payment: config.missingFor(mapping, 'PAYMENT'),
         expense: config.missingFor(mapping, 'EXPENSE'),
-        // Not a blocker for every invoice, only for one that bills a deposit,
-        // so it is reported here rather than in missingFor.
-        deposit: mapping.accounts?.securityDeposit ? [] : ['Security deposit account (needed for invoices with a deposit)'],
+        deposit: mapping.items?.securityDeposit ? [] : ['Security deposit item (needed for every security deposit)'],
       },
       counts: byEntity,
     });
@@ -148,6 +146,8 @@ export const retryRecord = async (req, res, next) => {
       MANUAL_INVOICE: () => manual.pushManualInvoice(record.localId, { force: true }),
       MANUAL_PAYMENT: () => manual.pushManualPayment(record.localId, { force: true }),
       DEPOSIT: () => payments.pushDeposit(record.localId, { force: true }),
+      // The invoice is pushed as the first half of the deposit.
+      DEPOSIT_INVOICE: () => payments.pushDeposit(record.localId),
       EXPENSE: () => expenses.pushExpense(record.localId, { allowUpdate: true }),
     };
 

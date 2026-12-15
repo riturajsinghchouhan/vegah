@@ -396,6 +396,10 @@ export const createInvoice = async (body = {}, adminId) => {
     if (Number.isNaN(date.getTime())) throw new BadRequestError('Invalid invoice date');
   }
 
+  // Checked before the invoice exists, so the admin is told to map the Zoho
+  // deposit item instead of being left with an invoice that cannot be pushed.
+  if (securityDeposit > 0) await zohoHooks.assertDepositItemMapped();
+
   const invoice = await Invoice.create({
     source: 'MANUAL',
     invoiceId: generateManualInvoiceId(),
