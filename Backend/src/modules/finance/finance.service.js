@@ -2,7 +2,8 @@ import mongoose from 'mongoose';
 import Payment from '../../models/Payment.js';
 import Booking from '../../models/Booking.js';
 import Refund from '../../models/Refund.js';
-import Invoice, { INVOICE_STATUSES, INVOICE_PAYMENT_MODES } from '../../models/Invoice.js';
+import Vehicle from '../../models/Vehicle.js';
+import Invoice, { INVOICE_STATUSES, INVOICE_PAYMENT_MODES, RENTAL_PLANS } from '../../models/Invoice.js';
 import * as settingsService from '../settings/settings.service.js';
 import * as zohoHooks from '../../integrations/zoho/zoho.hooks.js';
 import { buildBookingInvoices } from '../bookings/bookings.service.js';
@@ -276,6 +277,10 @@ const toInvoiceView = (doc) => ({
   customerEmail: doc.customerEmail || '',
   customerPhone: doc.customerPhone || '',
   vehicleName: doc.vehicleName || '',
+  rentalPlan: doc.rentalPlan || null,
+  quantity: doc.quantity || null,
+  standardRent: doc.standardRent ?? null,
+  rentEditedByAdmin: Boolean(doc.rentEditedByAdmin),
   description: doc.description || '',
   date: doc.date,
   totalAmount: doc.totalAmount,
@@ -367,15 +372,39 @@ export const createInvoice = async (body = {}, adminId) => {
   const customerName = String(body.customerName || '').trim();
   if (!customerName) throw new BadRequestError('Customer name is required');
 
-  const baseAmount = toAmount(body.baseAmount, 'Base amount');
-  if (baseAmount <= 0) throw new BadRequestError('Base amount must be greater than 0');
-  const serviceFee = toAmount(body.serviceFee, 'Service fee');
-  const platformFee = toAmount(body.platformFee, 'Platform fee');
-  const securityDeposit = toAmount(body.securityDeposit, 'Security deposit');
+  const rentalPlan = String(body.rentalPlan || '').toUpperCase();
+  if (!RENTAL_PLANS.includes(rentalPlan)) throw new BadRequestError('Select the rental plan (Weekly or Monthly)');
+
+  if (!isObjectId(body.vehicleId)) throw new BadRequestError('Select the vehicle');
+  const vehicle = await Vehicle.findById(body.vehicleId).select('name pricePerHour pricePerDay securityDeposit');
+  if (!vehicle) throw new NotFoundError('Vehicle not found');
+
+  const quantity = Number(body.quantity);
+  if (!Number.isInteger(quantity) || quantity < 1 || quantity > 120) {
+    throw new BadRequestError(`Number of ${rentalPlan === 'WEEKLY' ? 'weeks' : 'months'} must be a whole number from 1`);
+  }
+
+  // The rent the vehicle's plan price gives (pricePerDay is the Weekly price
+  // and pricePerHour the Monthly one -- see utils/pricing.js). The admin may
+  // bill something else, and the invoice then records that it was edited.
+  const unitPrice = rentalPlan === 'WEEKLY' ? vehicle.pricePerDay : vehicle.pricePerHour;
+  const standardRent = Math.round((Number(unitPrice) || 0) * quantity * 100) / 100;
+  const baseAmount = body.baseAmount === undefined || body.baseAmount === null || body.baseAmount === ''
+    ? standardRent
+    : toAmount(body.baseAmount, 'Rent amount');
+  if (baseAmount <= 0) throw new BadRequestError('Rent amount must be greater than 0');
+  const rentEditedByAdmin = baseAmount !== standardRent;
+
+  // Fees the same way a booking is charged them (calculateTotalAmount).
+  const pricingSettings = await settingsService.getSettings('pricing');
+  const serviceFee = Math.round(baseAmount * Number(pricingSettings.serviceCharge ?? 5) / 100);
+  const platformFee = toAmount(pricingSettings.platformFee ?? 20, 'Platform fee');
+
+  const includeDeposit = body.includeDeposit === true || body.includeDeposit === 'true';
+  const securityDeposit = includeDeposit ? toAmount(vehicle.securityDeposit, 'Security deposit') : 0;
 
   let gstRateNum = body.gstRate;
   if (gstRateNum === undefined || gstRateNum === null || gstRateNum === '') {
-    const pricingSettings = await settingsService.getSettings('pricing');
     gstRateNum = Number(pricingSettings.gstRate ?? 18);
   }
   gstRateNum = toAmount(gstRateNum, 'GST rate');
@@ -396,16 +425,11 @@ export const createInvoice = async (body = {}, adminId) => {
     if (Number.isNaN(date.getTime())) throw new BadRequestError('Invalid invoice date');
   }
 
-  const rentalPlan = String(body.rentalPlan || '').toUpperCase();
-  if (baseAmount > 0 && !['WEEKLY', 'MONTHLY'].includes(rentalPlan)) {
-    throw new BadRequestError('Select the rental plan (Weekly or Monthly)');
-  }
-
   // Checked before the invoice exists, so the admin is told to map the Zoho
   // item instead of being left with an invoice that cannot be pushed.
   await zohoHooks.assertManualInvoiceItemsMapped({
     rentalPlan,
-    hasRental: baseAmount > 0,
+    hasRental: true,
     hasDeposit: securityDeposit > 0,
   });
 
@@ -416,8 +440,12 @@ export const createInvoice = async (body = {}, adminId) => {
     customerName,
     customerEmail: String(body.customerEmail || '').trim(),
     customerPhone: String(body.customerPhone || '').trim(),
-    vehicleName: String(body.vehicleName || '').trim(),
-    rentalPlan: baseAmount > 0 ? rentalPlan : null,
+    vehicle: vehicle._id,
+    vehicleName: vehicle.name,
+    rentalPlan,
+    quantity,
+    standardRent,
+    rentEditedByAdmin,
     description: String(body.description || '').trim(),
     date,
     baseAmount,

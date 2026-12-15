@@ -8,13 +8,12 @@ const EMPTY_INVOICE_FORM = {
   customerPhone: "",
   customerEmail: "",
   bookingId: "",
-  vehicleName: "",
+  vehicleId: "",
   rentalPlan: "",
+  quantity: "1",
   description: "",
   baseAmount: "",
-  serviceFee: "",
-  platformFee: "",
-  securityDeposit: "",
+  includeDeposit: false,
   gstRate: "",
   paymentMethod: "CASH",
   status: "Paid",
@@ -195,6 +194,34 @@ export default function AdminTaxBilling() {
     }));
   };
 
+  // Vehicles for the invoice: each carries its Weekly and Monthly price and its
+  // deposit, which is where the rent and deposit on the invoice come from.
+  const [vehicles, setVehicles] = useState([]);
+
+  useEffect(() => {
+    if (!showCreate) return;
+    adminService.getVehicles({ limit: 100 })
+      .then((res) => setVehicles(res.items || []))
+      .catch((err) => console.error("Error fetching vehicles:", err));
+  }, [showCreate]);
+
+  const round2 = (v) => Math.round((Number(v) || 0) * 100) / 100;
+
+  // pricePerDay is the Weekly price and pricePerHour the Monthly one.
+  const standardRentFor = ({ vehicleId, rentalPlan, quantity }) => {
+    const vehicle = vehicles.find((v) => String(v._id || v.id) === String(vehicleId));
+    if (!vehicle || !rentalPlan) return null;
+    const unit = rentalPlan === "WEEKLY" ? vehicle.pricePerDay : vehicle.pricePerHour;
+    return round2((Number(unit) || 0) * (parseInt(quantity, 10) || 0));
+  };
+
+  // Changing the vehicle, plan or duration resets the rent to what they price at.
+  const setPricingField = (field) => (e) => setCreateForm((prev) => {
+    const next = { ...prev, [field]: e.target.value };
+    const rent = standardRentFor(next);
+    return { ...next, baseAmount: rent === null ? "" : String(rent) };
+  });
+
   const openCreate = () => {
     setCustomerId("");
     setCustomerSearch("");
@@ -209,19 +236,31 @@ export default function AdminTaxBilling() {
   const setField = (field) => (e) => setCreateForm((prev) => ({ ...prev, [field]: e.target.value }));
 
   const toNum = (v) => Number(v) || 0;
-  const previewTaxable = toNum(createForm.baseAmount) + toNum(createForm.serviceFee) + toNum(createForm.platformFee);
+  const selectedVehicle = vehicles.find((v) => String(v._id || v.id) === String(createForm.vehicleId));
+  const standardRent = standardRentFor(createForm);
+  const rentEdited = standardRent !== null && createForm.baseAmount !== "" && round2(createForm.baseAmount) !== standardRent;
+  const planUnit = createForm.rentalPlan === "WEEKLY" ? "weeks" : "months";
+  // Same as a booking: service charge is a % of the rent, platform fee is flat.
+  const previewServiceFee = Math.round(toNum(createForm.baseAmount) * toNum(settings.serviceCharge ?? 5) / 100);
+  const previewPlatformFee = toNum(settings.platformFee ?? 20);
+  const previewTaxable = toNum(createForm.baseAmount) + previewServiceFee + previewPlatformFee;
   const previewTax = Math.round(previewTaxable * toNum(createForm.gstRate)) / 100;
-  const previewDeposit = toNum(createForm.securityDeposit);
+  const previewDeposit = createForm.includeDeposit ? toNum(selectedVehicle?.securityDeposit) : 0;
   const previewTotal = Math.round((previewTaxable + previewTax + previewDeposit) * 100) / 100;
 
   const handleCreateInvoice = async (e) => {
     e.preventDefault();
     if (!createForm.customerName.trim()) return alert("Customer name is required");
-    if (toNum(createForm.baseAmount) <= 0) return alert("Base amount must be greater than 0");
+    if (!createForm.vehicleId) return alert("Select the vehicle");
     if (!createForm.rentalPlan) return alert("Select the rental plan (Weekly or Monthly)");
+    if ((parseInt(createForm.quantity, 10) || 0) < 1) return alert(`Number of ${planUnit} must be at least 1`);
+    if (toNum(createForm.baseAmount) <= 0) return alert("Rent amount must be greater than 0");
     try {
       setCreating(true);
-      const created = await adminService.createInvoice(createForm);
+      const created = await adminService.createInvoice({
+        ...createForm,
+        quantity: parseInt(createForm.quantity, 10),
+      });
       setShowCreate(false);
       await fetchData();
       setSelectedInvoice(created);
@@ -481,7 +520,12 @@ export default function AdminTaxBilling() {
                               <div className="text-xs text-blue-600 font-mono">{inv.bookingId}</div>
                             )}
                           </td>
-                          <td className="py-3.5 px-4 text-right text-gray-600 font-mono">₹{inv.baseAmount}</td>
+                          <td className="py-3.5 px-4 text-right text-gray-600 font-mono">
+                            ₹{inv.baseAmount}
+                            {inv.rentEditedByAdmin && (
+                              <div className="text-[10px] font-sans font-semibold text-amber-700">Edited by admin</div>
+                            )}
+                          </td>
                           <td className="py-3.5 px-4 text-right text-gray-600 font-mono">
                             ₹{Math.round(((Number(inv.serviceFee) || 0) + (Number(inv.platformFee) || 0)) * 100) / 100}
                           </td>
@@ -626,8 +670,13 @@ export default function AdminTaxBilling() {
                 <input value={createForm.bookingId} onChange={setField("bookingId")} placeholder="EVR-12345" className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Vehicle</label>
-                <input value={createForm.vehicleName} onChange={setField("vehicleName")} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+                <label className="block text-sm font-medium text-gray-700 mb-1">Vehicle <span className="text-rose-500">*</span></label>
+                <select value={createForm.vehicleId} onChange={setPricingField("vehicleId")} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white" required>
+                  <option value="">Select vehicle…</option>
+                  {vehicles.map((v) => (
+                    <option key={v._id || v.id} value={v._id || v.id}>{v.name}</option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Invoice Date</label>
@@ -635,19 +684,42 @@ export default function AdminTaxBilling() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Rental Plan <span className="text-rose-500">*</span></label>
-                <select value={createForm.rentalPlan} onChange={setField("rentalPlan")} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white" required>
+                <select value={createForm.rentalPlan} onChange={setPricingField("rentalPlan")} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none bg-white" required>
                   <option value="">Select plan…</option>
                   <option value="WEEKLY">Weekly</option>
                   <option value="MONTHLY">Monthly</option>
                 </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Number of {createForm.rentalPlan ? planUnit : "weeks / months"} <span className="text-rose-500">*</span>
+                </label>
+                <input type="number" min="1" step="1" value={createForm.quantity} onChange={setPricingField("quantity")} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" required />
               </div>
               <div className="sm:col-span-2">
                 <label className="block text-sm font-medium text-gray-700 mb-1">Description</label>
                 <input value={createForm.description} onChange={setField("description")} placeholder="Vehicle Base Rental" className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
               </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Rent Amount (₹) <span className="text-rose-500">*</span></label>
-                <input type="number" min="0" step="0.01" value={createForm.baseAmount} onChange={setField("baseAmount")} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" required />
+                <label className="block text-sm font-medium text-gray-700 mb-1">
+                  Rent Amount (₹) <span className="text-rose-500">*</span>
+                  {rentEdited && (
+                    <span className="ml-2 px-1.5 py-0.5 text-[10px] font-semibold rounded bg-amber-50 text-amber-700 border border-amber-200">
+                      Edited by admin
+                    </span>
+                  )}
+                </label>
+                <input type="number" min="0" step="0.01" value={createForm.baseAmount} onChange={setField("baseAmount")} disabled={standardRent === null} placeholder="Select vehicle and plan" className={`w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none disabled:bg-gray-50 ${rentEdited ? "border-amber-300" : "border-gray-300"}`} required />
+                {standardRent !== null && (
+                  <p className="text-xs text-gray-400 mt-1">
+                    Standard: ₹{standardRent}
+                    {rentEdited && (
+                      <button type="button" onClick={() => setCreateForm((prev) => ({ ...prev, baseAmount: String(standardRent) }))} className="ml-2 text-blue-600 hover:underline">
+                        Reset
+                      </button>
+                    )}
+                  </p>
+                )}
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">GST (%)</label>
@@ -655,15 +727,25 @@ export default function AdminTaxBilling() {
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Service Fee (₹)</label>
-                <input type="number" min="0" step="0.01" value={createForm.serviceFee} onChange={setField("serviceFee")} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+                <input value={previewServiceFee} readOnly className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 text-gray-600" />
+                <p className="text-xs text-gray-400 mt-1">{settings.serviceCharge ?? 5}% of rent, from settings</p>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Platform Fee (₹)</label>
-                <input type="number" min="0" step="0.01" value={createForm.platformFee} onChange={setField("platformFee")} className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+                <input value={previewPlatformFee} readOnly className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-gray-50 text-gray-600" />
+                <p className="text-xs text-gray-400 mt-1">From settings</p>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Security Deposit (₹) <span className="text-rose-500">*</span></label>
-                <input type="number" min="0" step="0.01" value={createForm.securityDeposit} onChange={setField("securityDeposit")} placeholder="Refundable, no GST (0 if none)" required className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:outline-none" />
+              <div className="flex items-start pt-6">
+                <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={createForm.includeDeposit}
+                    onChange={(e) => setCreateForm((prev) => ({ ...prev, includeDeposit: e.target.checked }))}
+                    className="w-4 h-4 rounded border-gray-300"
+                  />
+                  Include security deposit
+                  {selectedVehicle && <span className="font-mono text-gray-500">(₹{toNum(selectedVehicle.securityDeposit)})</span>}
+                </label>
               </div>
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Payment Method</label>
@@ -874,6 +956,19 @@ export default function AdminTaxBilling() {
                   <p className="text-gray-400 uppercase font-semibold">Rental Details</p>
                   <p className="font-medium text-gray-900 mt-1">Booking: {selectedInvoice.bookingId || "N/A"}</p>
                   <p className="text-gray-600">Vehicle: {selectedInvoice.vehicleName || "Electric Vehicle"}</p>
+                  {selectedInvoice.rentalPlan && (
+                    <p className="text-gray-600">
+                      Plan: {selectedInvoice.rentalPlan === "WEEKLY" ? "Weekly" : "Monthly"}
+                      {selectedInvoice.quantity
+                        ? ` × ${selectedInvoice.quantity} ${selectedInvoice.rentalPlan === "WEEKLY" ? "week(s)" : "month(s)"}`
+                        : ""}
+                    </p>
+                  )}
+                  {selectedInvoice.rentEditedByAdmin && (
+                    <p className="text-amber-700 font-medium">
+                      Rent edited by admin (standard ₹{selectedInvoice.standardRent})
+                    </p>
+                  )}
                   {selectedInvoice.rentalFrom && selectedInvoice.rentalTo && (
                     <p className="text-gray-600">
                       Period: {new Date(selectedInvoice.rentalFrom).toLocaleDateString("en-IN")} to{" "}

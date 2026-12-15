@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 const { Schema } = mongoose;
 
 export const INVOICE_STATUSES = ['Paid', 'Unpaid', 'Confirmed'];
+export const RENTAL_PLANS = ['WEEKLY', 'MONTHLY'];
 export const INVOICE_PAYMENT_MODES = ['ONLINE', 'CASH', 'WALLET', 'UPI', 'CARD', 'BANK_TRANSFER', 'OTHER'];
 
 /**
@@ -24,9 +25,15 @@ const invoiceSchema = new Schema({
   customerEmail: { type: String, trim: true, default: '' },
   customerPhone: { type: String, trim: true, default: '' },
   vehicleName: { type: String, trim: true, default: '' },
-  // Which Zoho rental item the rental line is billed as. Null on invoices
-  // created before plans were recorded.
-  rentalPlan: { type: String, enum: ['WEEKLY', 'MONTHLY', null], default: null },
+  vehicle: { type: Schema.Types.ObjectId, ref: 'Vehicle', default: null },
+  // Which Zoho rental item the rental line is billed as, and for how many
+  // weeks or months. Null on invoices created before plans were recorded.
+  rentalPlan: { type: String, enum: [...RENTAL_PLANS, null], default: null },
+  quantity: { type: Number, min: 1, default: null },
+  // The rent the vehicle's plan price gave. When baseAmount differs, the
+  // admin changed it, and the invoice says so.
+  standardRent: { type: Number, min: 0, default: null },
+  rentEditedByAdmin: { type: Boolean, default: false },
   description: { type: String, trim: true, maxlength: 200, default: '' },
 
   date: { type: Date, required: true },
