@@ -1,9 +1,12 @@
 import mongoose from 'mongoose';
+import XLSX from 'xlsx';
 import BatterySwapLog from '../../models/BatterySwapLog.js';
 import Booking from '../../models/Booking.js';
 import User from '../../models/User.js';
 import ChargingStation from '../../models/ChargingStation.js';
 import { BadRequestError } from '../../utils/errors.js';
+import logger from '../../utils/logger.js';
+import * as electicaService from '../electica/electica.service.js';
 
 /**
  * Battery swap monitoring for the admin console.
@@ -105,6 +108,20 @@ const stationNames = async (stationIds) => {
   return new Map(stations.map((s) => [s.electicaStationId, s.name]));
 };
 
+/** The date window and filters a query asks for, as a BatterySwapLog match. */
+const resolveFilters = async (query, period) => {
+  const fallback = defaultRange(period);
+  const from = DATE_ONLY.test(query.from || '') ? query.from : fallback.from;
+  const to = DATE_ONLY.test(query.to || '') ? query.to : fallback.to;
+  if (from > to) throw new BadRequestError('The start date is after the end date');
+
+  const match = { initiatedAt: { $gte: istDayStart(from), $lte: istDayEnd(to) } };
+  if (query.userId) match.user = toObjectId(query.userId, 'userId');
+  if (query.bookingId) match.booking = toObjectId(query.bookingId, 'bookingId');
+  if (query.search && query.search.trim()) Object.assign(match, await searchFilter(query.search));
+  return { from, to, match };
+};
+
 /**
  * Swap activity over a date range.
  *
@@ -115,16 +132,7 @@ const stationNames = async (stationIds) => {
  */
 export const getSwapActivity = async (query = {}) => {
   const period = PERIODS[query.period] ? query.period : 'daily';
-
-  const fallback = defaultRange(period);
-  const from = DATE_ONLY.test(query.from || '') ? query.from : fallback.from;
-  const to = DATE_ONLY.test(query.to || '') ? query.to : fallback.to;
-  if (from > to) throw new BadRequestError('The start date is after the end date');
-
-  const match = { initiatedAt: { $gte: istDayStart(from), $lte: istDayEnd(to) } };
-  if (query.userId) match.user = toObjectId(query.userId, 'userId');
-  if (query.bookingId) match.booking = toObjectId(query.bookingId, 'bookingId');
-  if (query.search && query.search.trim()) Object.assign(match, await searchFilter(query.search));
+  const { from, to, match } = await resolveFilters(query, period);
 
   const page = Math.max(parseInt(query.page, 10) || 1, 1);
   const limit = Math.min(Math.max(parseInt(query.limit, 10) || 20, 1), 100);
@@ -258,5 +266,173 @@ export const getBookingSwaps = async (bookingId) => {
       station: { id: l.stationId, name: stations.get(l.stationId) || l.stationId },
       electicaSwapId: l.electicaSwapId,
     })),
+  };
+};
+
+// ---------------------------------------------------------------------------
+// Excel export
+// ---------------------------------------------------------------------------
+
+const EXPORT_MAX_ROWS = 5000;
+// Swaps older than Electica's 500-row history are looked up one by one, which
+// spends the 120 requests/min rate limit -- so only this many per export.
+const EXPORT_MAX_SINGLE_LOOKUPS = 40;
+
+/** Electica answers in snake_case on some endpoints and camelCase on others. */
+const pick = (obj, ...keys) => {
+  if (!obj) return null;
+  for (const key of keys) {
+    if (obj[key] !== undefined && obj[key] !== null && obj[key] !== '') return obj[key];
+  }
+  return null;
+};
+
+const asList = (value, key) => {
+  if (Array.isArray(value)) return value;
+  if (Array.isArray(value?.[key])) return value[key];
+  if (Array.isArray(value?.data)) return value.data;
+  return [];
+};
+
+/**
+ * Electica's own record of each swap -- which pack went in, which came out --
+ * keyed by swap id, plus the battery registry to turn a pack id into its BMS
+ * id. Electica being down must not stop the export: the rows still go out with
+ * the battery columns blank.
+ */
+const loadElecticaSwapDetails = async (swapIds) => {
+  const details = new Map();
+  let batteries = [];
+
+  const [swapsRes, batteriesRes] = await Promise.allSettled([
+    electicaService.getSwaps(500),
+    electicaService.getBatteries(),
+  ]);
+  if (swapsRes.status === 'fulfilled') {
+    for (const swap of asList(swapsRes.value, 'swaps')) {
+      const id = pick(swap, 'swap_id', 'swapId', 'id');
+      if (id) details.set(String(id), swap);
+    }
+  } else {
+    logger.warn(`Swap export: could not read Electica swap history: ${swapsRes.reason?.message}`);
+  }
+  if (batteriesRes.status === 'fulfilled') {
+    batteries = asList(batteriesRes.value, 'batteries');
+  } else {
+    logger.warn(`Swap export: could not read Electica batteries: ${batteriesRes.reason?.message}`);
+  }
+
+  const missing = swapIds.filter((id) => !details.has(id)).slice(0, EXPORT_MAX_SINGLE_LOOKUPS);
+  for (let i = 0; i < missing.length; i += 4) {
+    const chunk = missing.slice(i, i + 4);
+    const results = await Promise.allSettled(chunk.map((id) => electicaService.getSwapStatus(id)));
+    results.forEach((result, idx) => {
+      if (result.status === 'fulfilled' && result.value) {
+        details.set(chunk[idx], result.value?.data || result.value);
+      }
+    });
+  }
+
+  const bmsByBatteryId = new Map();
+  const knownBms = new Set();
+  for (const battery of batteries) {
+    const bms = pick(battery, 'bmsId', 'bms_id');
+    const id = pick(battery, 'id', 'batteryId', 'battery_id');
+    if (id && bms) bmsByBatteryId.set(String(id), String(bms));
+    if (bms) knownBms.add(String(bms));
+  }
+
+  return { details, bmsByBatteryId, knownBms };
+};
+
+/**
+ * Every swap in the filtered range as an .xlsx: when (IST date and time), who,
+ * which booking and station, and the battery pack ids with their BMS ids --
+ * the pack the rider put in and the pack they took out.
+ */
+export const buildSwapExportExcel = async (query = {}) => {
+  const { from, to, match } = await resolveFilters(query, 'daily');
+
+  const logs = await BatterySwapLog.find(match)
+    .sort({ initiatedAt: -1 })
+    .limit(EXPORT_MAX_ROWS)
+    .lean();
+
+  const userIds = [...new Set(logs.map((l) => String(l.user)))];
+  const bookingIds = [...new Set(logs.map((l) => String(l.booking)))];
+  const swapIds = [...new Set(logs.map((l) => l.electicaSwapId).filter(Boolean).map(String))];
+
+  const [users, bookings, stations, electica] = await Promise.all([
+    User.find({ _id: { $in: userIds } }).select('fullName phone').lean(),
+    Booking.find({ _id: { $in: bookingIds } }).select('bookingId assignedPlateNumber').lean(),
+    stationNames([...new Set(logs.map((l) => l.stationId))]),
+    loadElecticaSwapDetails(swapIds),
+  ]);
+  const userById = new Map(users.map((u) => [String(u._id), u]));
+  const bookingById = new Map(bookings.map((b) => [String(b._id), b]));
+
+  // A swap may name a pack by its Electica id (BAT-0075) or, on some feeds, by
+  // the BMS id itself; either way the BMS column gets the BMS id.
+  const bmsOf = (packId, direct) => {
+    if (direct) return String(direct);
+    if (!packId) return '';
+    const key = String(packId);
+    if (electica.bmsByBatteryId.has(key)) return electica.bmsByBatteryId.get(key);
+    if (electica.knownBms.has(key)) return key;
+    return '';
+  };
+
+  const header = [
+    'Date',
+    'Time',
+    'Rider',
+    'Phone',
+    'Booking ID',
+    'Vehicle',
+    'Station',
+    'Swap ID',
+    'Status',
+    'Pack In (returned)',
+    'Pack In BMS ID',
+    'Pack Out (taken)',
+    'Pack Out BMS ID',
+  ];
+
+  const rows = logs.map((log) => {
+    const user = userById.get(String(log.user));
+    const booking = bookingById.get(String(log.booking));
+    const swap = log.electicaSwapId ? electica.details.get(String(log.electicaSwapId)) : null;
+    const packIn = pick(swap, 'battery_in', 'batteryIn', 'batteryInId');
+    const packOut = pick(swap, 'battery_out', 'batteryOut', 'batteryOutId');
+    const at = new Date(log.initiatedAt);
+
+    return [
+      at.toLocaleDateString('en-IN', { timeZone: TIMEZONE, day: '2-digit', month: '2-digit', year: 'numeric' }),
+      at.toLocaleTimeString('en-IN', { timeZone: TIMEZONE, hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true }),
+      user?.fullName || 'Unknown rider',
+      user?.phone || '',
+      booking?.bookingId || '',
+      booking?.assignedPlateNumber || '',
+      stations.get(log.stationId) || log.stationId || '',
+      log.electicaSwapId || '',
+      pick(swap, 'status') || log.status || '',
+      packIn ? String(packIn) : '',
+      bmsOf(packIn, pick(swap, 'battery_in_bms_id', 'batteryInBmsId')),
+      packOut ? String(packOut) : '',
+      bmsOf(packOut, pick(swap, 'battery_out_bms_id', 'batteryOutBmsId')),
+    ];
+  });
+
+  const worksheet = XLSX.utils.aoa_to_sheet([header, ...rows]);
+  worksheet['!cols'] = [
+    { wch: 12 }, { wch: 13 }, { wch: 24 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 22 },
+    { wch: 16 }, { wch: 14 }, { wch: 18 }, { wch: 28 }, { wch: 18 }, { wch: 28 },
+  ];
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Battery Swaps');
+
+  return {
+    filename: `battery-swaps-${from}-to-${to}.xlsx`,
+    buffer: XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }),
   };
 };

@@ -33,6 +33,12 @@ export const updateSettings = async (settingsData, adminId, category) => {
   const updatedSettings = {};
   const payload = { ...settingsData };
 
+  // The per-rider swap list has its own endpoint that adds or removes one rider
+  // at a time (see settings/swapAccess.js). The settings form loads every key
+  // and saves them all back, so letting it through here would quietly undo a
+  // rider switched off after the form was opened.
+  delete payload.swapBlockedUsers;
+
   // Turning COD off stamps when it happened, because a booking taken while it
   // was still on may still be paid in cash (see settings/cod.js). Every
   // settings write funnels through here, so the stamp cannot be missed.

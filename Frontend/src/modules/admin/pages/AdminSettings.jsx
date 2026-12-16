@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
-import { Save, Building, Calendar, DollarSign, Bell, Shield, User, Loader2 } from "lucide-react";
+import { Save, Building, Calendar, DollarSign, Bell, Shield, User, Loader2, BatteryCharging } from "lucide-react";
 import { adminService } from "../services/adminService";
+import SwapAccessSettings from "../components/SwapAccessSettings";
 
 export default function AdminSettings() {
   const [activeTab, setActiveTab] = useState("General");
@@ -57,7 +58,10 @@ export default function AdminSettings() {
     e.preventDefault();
     try {
       setSaving(true);
-      await adminService.updateSettings(settings);
+      // The per-rider swap list is saved by its own switches (Battery Swap tab).
+      const payload = { ...settings };
+      delete payload.swapBlockedUsers;
+      await adminService.updateSettings(payload);
       alert("Settings updated successfully!");
     } catch (err) {
       alert(err.response?.data?.message || "Failed to save settings");
@@ -71,6 +75,7 @@ export default function AdminSettings() {
     { id: "Booking", icon: Calendar },
     { id: "Pricing", icon: DollarSign },
     { id: "Notifications", icon: Bell },
+    { id: "Battery Swap", icon: BatteryCharging },
     { id: "Admin", icon: Shield },
   ];
 
@@ -448,6 +453,9 @@ export default function AdminSettings() {
                   </div>
                 )}
 
+                {/* Battery Swap -- per-customer switch, saves on its own */}
+                {activeTab === "Battery Swap" && <SwapAccessSettings />}
+
                 {/* Admin Profile */}
                 {activeTab === "Admin" && (
                   <div>
@@ -465,6 +473,7 @@ export default function AdminSettings() {
                   </div>
                 )}
 
+                {activeTab !== "Battery Swap" && (
                 <div className="p-6 bg-gray-50 border-t border-gray-100 flex justify-end">
                   <button 
                     type="submit"
@@ -475,6 +484,7 @@ export default function AdminSettings() {
                     Save Changes
                   </button>
                 </div>
+                )}
               </form>
             )}
           </div>

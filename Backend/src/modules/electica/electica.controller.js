@@ -7,6 +7,7 @@ import logger from '../../utils/logger.js';
 import Booking from '../../models/Booking.js';
 import BatterySwapLog from '../../models/BatterySwapLog.js';
 import ChargingStation from '../../models/ChargingStation.js';
+import * as swapAccess from '../settings/swapAccess.js';
 
 export const getStations = async (req, res, next) => {
   try {
@@ -206,6 +207,11 @@ export const startSwap = async (req, res, next) => {
     if (!booking || String(booking.user) !== String(req.user.id)) {
       throw new ApiError(404, 'Active booking not found for this user');
     }
+    // An admin can switch swapping off for one rider (Admin > Settings >
+    // Battery Swap). Checked before anything opens a pod.
+    if (!(await swapAccess.isSwapAllowed(req.user.id))) {
+      throw new ApiError(403, swapAccess.BLOCKED_MESSAGE);
+    }
     // An expired rental must not keep drawing batteries. The deadline is checked
     // first, and directly, because the job that flips a booking to OVERDUE lags
     // behind the clock - checking the status first told a rider whose time had
@@ -245,6 +251,19 @@ export const startSwap = async (req, res, next) => {
     });
 
     sendSuccess(res, 201, 'Swap started successfully', swap);
+  } catch (error) {
+    next(error);
+  }
+};
+
+/** Whether this rider may start a swap, so the app can grey the button out. */
+export const getSwapAccess = async (req, res, next) => {
+  try {
+    const allowed = await swapAccess.isSwapAllowed(req.user.id);
+    sendSuccess(res, 200, 'Swap access fetched successfully', {
+      allowed,
+      message: allowed ? null : swapAccess.BLOCKED_MESSAGE,
+    });
   } catch (error) {
     next(error);
   }

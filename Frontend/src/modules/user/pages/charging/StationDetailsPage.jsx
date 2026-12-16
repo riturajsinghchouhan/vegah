@@ -34,6 +34,8 @@ const StationDetailsPage = () => {
   const [position, setPosition] = useState(null);
   const [positionError, setPositionError] = useState(null);
   const [now, setNow] = useState(() => Date.now());
+  // An admin can switch swapping off for one rider; null until checked.
+  const [swapBlockedMessage, setSwapBlockedMessage] = useState(null);
 
   // Keeps the rental-expiry gate honest while the rider sits on this screen.
   useEffect(() => {
@@ -67,6 +69,16 @@ const StationDetailsPage = () => {
   useEffect(() => {
     loadActiveBooking();
   }, [loadActiveBooking]);
+
+  useEffect(() => {
+    chargingService.getSwapAccess().then((access) => {
+      setSwapBlockedMessage(
+        access?.allowed === false
+          ? access.message || "Battery swap is turned off for your account right now. Please contact support."
+          : null
+      );
+    });
+  }, []);
 
   // Live GPS so the button unlocks on its own as the rider walks up to the station.
   useEffect(() => {
@@ -193,9 +205,11 @@ const StationDetailsPage = () => {
   // gate stays open and the backend makes the final call.
   const rentalExpired = rentalDeadline ? new Date(rentalDeadline).getTime() <= now : false;
   const checkingRental = bookingLookup === "loading";
-  const canSwap = (!stationHasCoords || isAtStation) && !rentalExpired && !checkingRental;
+  const canSwap = (!stationHasCoords || isAtStation) && !rentalExpired && !checkingRental && !swapBlockedMessage;
 
-  const proximityMessage = checkingRental
+  const proximityMessage = swapBlockedMessage
+    ? swapBlockedMessage
+    : checkingRental
     ? "Checking your rental..."
     : rentalExpired
     ? "Your rental time has run out. Extend your rental to swap a battery."

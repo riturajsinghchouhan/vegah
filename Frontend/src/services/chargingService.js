@@ -169,6 +169,18 @@ export const chargingService = {
     return res.data;
   },
 
+  // Whether an admin has switched battery swap off for this rider. A failed
+  // check reads as allowed: the backend refuses the swap itself anyway.
+  async getSwapAccess() {
+    try {
+      const res = await api.get(`/electica/swaps/access`);
+      return res.data?.data || { allowed: true };
+    } catch (e) {
+      console.error('Failed to check swap access', e);
+      return { allowed: true };
+    }
+  },
+
   async getSwapStatus(swapId) {
     const res = await api.get(`/electica/swaps/${swapId}`);
     return res.data;

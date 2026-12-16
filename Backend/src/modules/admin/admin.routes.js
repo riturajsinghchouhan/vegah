@@ -52,6 +52,19 @@ router.get('/swaps', async (req, res, next) => {
   }
 });
 
+// The same swaps as an .xlsx -- date, time, rider, booking and the battery
+// pack / BMS ids -- for the filters the monitor has on screen
+router.get('/swaps/export', async (req, res, next) => {
+  try {
+    const { filename, buffer } = await swapsService.buildSwapExportExcel(req.query);
+    res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    res.status(200).send(buffer);
+  } catch (error) {
+    next(error);
+  }
+});
+
 // Every swap on one booking, for the booking detail view
 router.get('/swaps/booking/:bookingId', async (req, res, next) => {
   try {

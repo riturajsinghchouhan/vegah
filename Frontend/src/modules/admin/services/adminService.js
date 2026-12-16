@@ -31,6 +31,20 @@ export const adminService = {
     const res = await adminApi.get('/admin/swaps', { params });
     return res.data.data;
   },
+  // Same filters as getSwapActivity, saved as an .xlsx with battery pack / BMS ids.
+  async downloadSwapExport(params = {}) {
+    let res;
+    try {
+      res = await adminApi.get('/admin/swaps/export', { params, responseType: 'blob' });
+    } catch (err) {
+      throw new Error(await readBlobError(err?.response?.data, 'Could not export battery swaps.'));
+    }
+    const range = params.from && params.to ? `${params.from}-to-${params.to}` : new Date().toISOString().slice(0, 10);
+    saveBlob(
+      new Blob([res.data], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }),
+      `battery-swaps-${range}.xlsx`
+    );
+  },
   async getBookingSwaps(bookingId) {
     const res = await adminApi.get(`/admin/swaps/booking/${bookingId}`);
     return res.data.data;
@@ -569,6 +583,16 @@ export const adminService = {
   async updateSettings(data, category) {
     const url = category ? `/admin/settings?category=${category}` : '/admin/settings';
     const res = await adminApi.put(url, data);
+    return res.data.data;
+  },
+  // Per-rider battery swap switch. Saved the moment it is flipped, one rider
+  // at a time, rather than with the rest of the settings form.
+  async getSwapAccess() {
+    const res = await adminApi.get('/admin/settings/swap-access');
+    return res.data.data;
+  },
+  async setSwapAccess(userId, allowed) {
+    const res = await adminApi.put(`/admin/settings/swap-access/${userId}`, { allowed });
     return res.data.data;
   },
 };

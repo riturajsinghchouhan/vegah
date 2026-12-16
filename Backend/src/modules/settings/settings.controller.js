@@ -1,6 +1,7 @@
 import * as settingsService from './settings.service.js';
 import { sendSuccess } from '../../utils/response.js';
 import * as depositPayLater from './depositPayLater.js';
+import * as swapAccess from './swapAccess.js';
 
 export const getSettings = async (req, res, next) => {
   try {
@@ -47,6 +48,25 @@ export const updateSettings = async (req, res, next) => {
     const category = req.query.category;
     const updated = await settingsService.updateSettings(req.body, req.user?._id, category);
     sendSuccess(res, 200, 'Settings updated successfully', updated);
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const getSwapAccess = async (req, res, next) => {
+  try {
+    const users = await swapAccess.listBlockedUsers();
+    sendSuccess(res, 200, 'Swap access fetched successfully', { blockedUsers: users });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const updateSwapAccess = async (req, res, next) => {
+  try {
+    const allowed = !(req.body?.allowed === false || req.body?.allowed === 'false');
+    const result = await swapAccess.setSwapAllowed(req.params.userId, allowed, req.user?._id);
+    sendSuccess(res, 200, allowed ? 'Battery swap turned on' : 'Battery swap turned off', result);
   } catch (error) {
     next(error);
   }

@@ -8,7 +8,7 @@ import {
   Tooltip as RechartsTooltip,
   ResponsiveContainer,
 } from 'recharts';
-import { BatteryCharging, Users, TrendingUp, Calendar, Search, X, History, RefreshCw } from 'lucide-react';
+import { BatteryCharging, Users, TrendingUp, Calendar, Search, X, History, RefreshCw, Download, Loader2 } from 'lucide-react';
 import Pagination from '@/shared/components/ui/Pagination';
 import { adminService } from '../services/adminService';
 
@@ -84,6 +84,7 @@ export default function SwapMonitorPanel() {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [exporting, setExporting] = useState(false);
 
   // Typing settles before it queries.
   useEffect(() => {
@@ -123,6 +124,24 @@ export default function SwapMonitorPanel() {
       cancelled = true;
     };
   }, [period, range.from, range.to, search, rider?.id, page, pageSize, refreshKey]);
+
+  // Exports exactly what is on screen: the range the server resolved (so the
+  // default window of a weekly or monthly view too) and the same rider/search.
+  const handleExport = async () => {
+    try {
+      setExporting(true);
+      await adminService.downloadSwapExport({
+        from: data?.range?.from || range.from || undefined,
+        to: data?.range?.to || range.to || undefined,
+        search: search || undefined,
+        userId: rider?.id,
+      });
+    } catch (err) {
+      alert(err?.message || 'Could not export battery swaps');
+    } finally {
+      setExporting(false);
+    }
+  };
 
   const periodMeta = PERIODS.find((p) => p.key === period);
   const chartData = useMemo(
@@ -190,6 +209,15 @@ export default function SwapMonitorPanel() {
               title="Refresh"
             >
               <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+            </button>
+            <button
+              onClick={handleExport}
+              disabled={exporting || loading}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 disabled:opacity-60"
+              title="Download these swaps as Excel, with battery pack and BMS IDs"
+            >
+              {exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
+              Export Excel
             </button>
           </div>
         </div>
