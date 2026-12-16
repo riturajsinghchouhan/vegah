@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from "react";
-import { Search, Loader2, BatteryWarning } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+import { Search, Loader2, BatteryWarning, ChevronDown } from "lucide-react";
 import { adminService } from "../services/adminService";
 
 // Admin > Settings > Battery Swap. Each switch saves on its own the moment it
@@ -60,6 +60,9 @@ export default function SwapAccessSettings() {
   const [searchInput, setSearchInput] = useState("");
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState(null);
+  const pickerRef = useRef(null);
 
   useEffect(() => {
     adminService
@@ -69,30 +72,38 @@ export default function SwapAccessSettings() {
       .finally(() => setLoading(false));
   }, []);
 
-  // Typing settles before it searches.
+  // Close the dropdown on a click anywhere outside it.
   useEffect(() => {
+    if (!open) return undefined;
+    const onDown = (e) => {
+      if (pickerRef.current && !pickerRef.current.contains(e.target)) setOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [open]);
+
+  // While the dropdown is open: the newest customers, or those matching what
+  // is typed. Typing settles before it searches.
+  useEffect(() => {
+    if (!open) return undefined;
     const term = searchInput.trim();
-    if (term.length < 2) {
-      setResults([]);
-      return undefined;
-    }
     let cancelled = false;
     const timer = setTimeout(async () => {
       setSearching(true);
       try {
-        const { items } = await adminService.getUsers({ search: term, limit: 10 });
+        const { items } = await adminService.getUsers({ search: term || undefined, limit: 50 });
         if (!cancelled) setResults(items);
       } catch {
         if (!cancelled) setResults([]);
       } finally {
         if (!cancelled) setSearching(false);
       }
-    }, 350);
+    }, term ? 350 : 0);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [searchInput]);
+  }, [open, searchInput]);
 
   const blockedIds = new Set(blocked.map((b) => b.id));
 
@@ -130,36 +141,93 @@ export default function SwapAccessSettings() {
         )}
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">Find a customer</label>
-          <div className="flex items-center border border-gray-300 rounded-lg px-3 focus-within:ring-2 focus-within:ring-blue-500">
-            <Search className="w-4 h-4 text-gray-400 mr-2" />
-            <input
-              type="text"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              onKeyDown={(e) => {
-                // Enter here must not submit the settings form.
-                if (e.key === "Enter") e.preventDefault();
-              }}
-              placeholder="Name, phone or email"
-              className="w-full bg-transparent outline-none text-sm py-2.5"
-            />
-            {searching && <Loader2 className="w-4 h-4 animate-spin text-gray-400" />}
+          <label className="block text-sm font-medium text-gray-700 mb-1">Select a customer</label>
+          <div className="relative" ref={pickerRef}>
+            <button
+              type="button"
+              onClick={() => setOpen((o) => !o)}
+              className={`w-full flex items-center justify-between gap-2 border rounded-lg px-3 py-2.5 text-sm text-left bg-white ${
+                open ? "border-blue-500 ring-2 ring-blue-500" : "border-gray-300 hover:border-gray-400"
+              }`}
+            >
+              <span className={`truncate ${selected ? "text-gray-900" : "text-gray-400"}`}>
+                {selected
+                  ? [selected.fullName || "Unnamed rider", selected.phone].filter(Boolean).join(" · ")
+                  : "Choose a customer"}
+              </span>
+              <ChevronDown className={`w-4 h-4 text-gray-400 shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
+            </button>
+
+            {open && (
+              <div className="absolute z-20 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg overflow-hidden">
+                <div className="flex items-center border-b border-gray-100 px-3">
+                  <Search className="w-4 h-4 text-gray-400 mr-2" />
+                  <input
+                    type="text"
+                    autoFocus
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                    onKeyDown={(e) => {
+                      // Enter here must not submit the settings form.
+                      if (e.key === "Enter") e.preventDefault();
+                      if (e.key === "Escape") setOpen(false);
+                    }}
+                    placeholder="Type name, phone or email to filter"
+                    className="w-full bg-transparent outline-none text-sm py-2.5"
+                  />
+                  {searching && <Loader2 className="w-4 h-4 animate-spin text-gray-400" />}
+                </div>
+                <ul className="max-h-72 overflow-y-auto py-1" role="listbox">
+                  {!searching && results.length === 0 && (
+                    <li className="px-3 py-2.5 text-sm text-gray-500">No customer found.</li>
+                  )}
+                  {results.map((user) => {
+                    const id = idOf(user);
+                    const off = blockedIds.has(id);
+                    return (
+                      <li key={id}>
+                        <button
+                          type="button"
+                          role="option"
+                          aria-selected={idOf(selected) === id}
+                          onClick={() => {
+                            setSelected(user);
+                            setOpen(false);
+                          }}
+                          className={`w-full flex items-center justify-between gap-3 px-3 py-2 text-left hover:bg-blue-50 ${
+                            idOf(selected) === id ? "bg-blue-50" : ""
+                          }`}
+                        >
+                          <span className="min-w-0">
+                            <span className="block text-sm font-medium text-gray-900 truncate">
+                              {user.fullName || "Unnamed rider"}
+                            </span>
+                            <span className="block text-xs text-gray-500 truncate">
+                              {[user.phone, user.email].filter(Boolean).join(" · ")}
+                            </span>
+                          </span>
+                          <span
+                            className={`text-xs font-semibold shrink-0 ${off ? "text-red-600" : "text-green-700"}`}
+                          >
+                            {off ? "Swap off" : "Swap on"}
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
           </div>
-          {searchInput.trim().length >= 2 && !searching && results.length === 0 && (
-            <p className="text-sm text-gray-500 mt-2">No customer matches that.</p>
-          )}
-          {results.length > 0 && (
-            <div className="mt-2 border border-gray-100 rounded-lg px-4 divide-y divide-gray-100">
-              {results.map((user) => (
-                <RiderRow
-                  key={idOf(user)}
-                  rider={user}
-                  allowed={!blockedIds.has(idOf(user))}
-                  busy={busyId === idOf(user)}
-                  onToggle={handleToggle}
-                />
-              ))}
+
+          {selected && (
+            <div className="mt-3 border border-gray-200 rounded-lg px-4">
+              <RiderRow
+                rider={selected}
+                allowed={!blockedIds.has(idOf(selected))}
+                busy={busyId === idOf(selected)}
+                onToggle={handleToggle}
+              />
             </div>
           )}
         </div>
