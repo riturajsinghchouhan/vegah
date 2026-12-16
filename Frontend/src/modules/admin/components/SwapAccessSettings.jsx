@@ -179,7 +179,13 @@ export default function SwapAccessSettings() {
                   />
                   {searching && <Loader2 className="w-4 h-4 animate-spin text-gray-400" />}
                 </div>
-                <ul className="max-h-72 overflow-y-auto py-1" role="listbox">
+                {/* data-lenis-prevent: the app's smooth scroll (Lenis) otherwise
+                    swallows the mouse wheel and the list never scrolls. */}
+                <ul
+                  className="max-h-72 overflow-y-auto show-scrollbar overscroll-contain py-1"
+                  role="listbox"
+                  data-lenis-prevent
+                >
                   {!searching && results.length === 0 && (
                     <li className="px-3 py-2.5 text-sm text-gray-500">No customer found.</li>
                   )}
