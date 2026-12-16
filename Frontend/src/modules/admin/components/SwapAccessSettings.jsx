@@ -159,7 +159,9 @@ export default function SwapAccessSettings() {
             </button>
 
             {open && (
-              <div className="absolute z-20 mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-lg overflow-hidden">
+              // In the page flow, not floating: the settings card clips
+              // overflow, so an absolute list would be cut off at its edge.
+              <div className="mt-1 w-full bg-white border border-gray-200 rounded-lg shadow-sm overflow-hidden">
                 <div className="flex items-center border-b border-gray-100 px-3">
                   <Search className="w-4 h-4 text-gray-400 mr-2" />
                   <input
