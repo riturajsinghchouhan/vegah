@@ -24,6 +24,7 @@ const VehicleDetailsPage = () => {
 
 
   const handleBookNow = () => {
+    if (vehicle.isOutOfStock) return;
     selectVehicle(vehicle);
     navigate("/user/booking", {
       state: {
@@ -110,8 +111,13 @@ const VehicleDetailsPage = () => {
                 <span className="font-medium text-app-text">Rs {vehicle.deposit}</span>
               </div>
             </div>
-            <Button className="mt-5 w-full" onClick={handleBookNow}>
-              Book now
+            {vehicle.isOutOfStock && (
+              <p className="mt-5 rounded-2xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-500">
+                This scoot is out of stock right now. You can browse, but booking opens once a unit is available again.
+              </p>
+            )}
+            <Button className="mt-5 w-full" disabled={vehicle.isOutOfStock} onClick={handleBookNow}>
+              {vehicle.isOutOfStock ? "Out of stock" : "Book now"}
             </Button>
           </section>
         </div>
