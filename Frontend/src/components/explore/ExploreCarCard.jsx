@@ -8,8 +8,13 @@ const ExploreCarCard = ({ car }) => {
   return (
     <Link
       to={`/user/vehicles/${car.id}`}
-      className="block w-full bg-app-card rounded-[20px] border border-app-border shadow-sm p-3.5 hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 relative group"
+      className={`block w-full bg-app-card rounded-[20px] border border-app-border shadow-sm p-3.5 hover:shadow-md hover:-translate-y-0.5 transition-all duration-300 relative group ${car.isOutOfStock ? "opacity-60" : ""}`}
     >
+      {car.isOutOfStock && (
+        <span className="absolute top-3 left-3 z-10 bg-red-500/15 text-red-500 text-[9px] font-bold px-2 py-1 rounded-md">
+          Out of stock
+        </span>
+      )}
       <button
         onClick={(e) => {
           e.preventDefault();

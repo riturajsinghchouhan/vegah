@@ -3,8 +3,14 @@ import { Link } from "react-router-dom";
 import { formatCurrency } from "../../utils/formatters";
 
 const VehicleCard = ({ vehicle }) => (
-  <Link className="block bg-app-card rounded-[16px] border border-app-border shadow-sm p-3 hover:border-app-border transition-colors relative" to={`/user/vehicles/${vehicle.id}`}>
+  <Link className={`block bg-app-card rounded-[16px] border border-app-border shadow-sm p-3 hover:border-app-border transition-colors relative ${vehicle.isOutOfStock ? "opacity-60" : ""}`} to={`/user/vehicles/${vehicle.id}`}>
     
+    {vehicle.isOutOfStock && (
+      <span className="absolute top-3 left-3 z-10 bg-red-500/15 text-red-500 text-[9px] font-bold px-2 py-1 rounded-md">
+        Out of stock
+      </span>
+    )}
+
     <button className="absolute top-3 right-3 z-10" type="button" onClick={(e) => e.preventDefault()}>
       <Heart size={16} className="text-app-subtle hover:text-[#D1FF42] transition-colors" />
     </button>

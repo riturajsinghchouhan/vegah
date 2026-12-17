@@ -431,6 +431,13 @@ const HomePage = () => {
             {Array.from({ length: 4 }).map((_, i) => <VehicleSkeleton key={i} />)}
           </div>
         ) : vehicles.length > 0 ? (
+          <>
+          {vehicles.every((v) => v.isOutOfStock) && (
+            <div className="mb-3 rounded-2xl border border-red-500/30 bg-red-500/10 p-3 text-center">
+              <p className="text-xs font-bold text-red-500">All scoots are out of stock</p>
+              <p className="mt-1 text-[11px] text-app-subtle">You can browse, but booking opens once a scoot is available.</p>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-3 pb-2">
             {vehicles.map((vehicle) => (
               <div key={vehicle.id} className="w-full">
@@ -438,6 +445,7 @@ const HomePage = () => {
               </div>
             ))}
           </div>
+          </>
         ) : (
           <div className="flex items-center justify-center w-full py-8 text-app-subtle">
             <div className="text-center">

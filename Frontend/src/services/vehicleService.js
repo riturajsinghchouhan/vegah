@@ -34,6 +34,8 @@ const mapVehicle = (v) => ({
   images: v.images && v.images.length > 0 
     ? v.images.map(img => img.url.startsWith('http') ? img.url : `http://localhost:5000${img.url}`) 
     : ["/assets/category/image.png"],
+  availableStock: v.availableStock ?? null,
+  isOutOfStock: v.stockStatus === 'OUT_OF_STOCK',
   pickupNote: v.pickupNote || "Helmet included. Please carry original DL.",
 });
 
