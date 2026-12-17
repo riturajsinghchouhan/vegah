@@ -178,9 +178,13 @@ const PaymentPage = () => {
         toast.error("Could not load the payment window. Please check your connection and try again.");
         return;
       }
+
+      if (!paymentData?.razorpayKeyId || !paymentData?.razorpayOrderId) {
+        throw new Error("Payment gateway is not configured correctly. Please contact support.");
+      }
       
       const options = {
-        key: paymentData.razorpayKeyId || "rzp_test_dummy",
+        key: paymentData.razorpayKeyId,
         amount: paymentData.amount * 100,
         currency: paymentData.currency || "INR",
         name: "Swoop EVs",

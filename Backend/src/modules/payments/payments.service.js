@@ -37,7 +37,7 @@ const isDuplicateKeyError = (error) => error?.code === 11000;
 
 const getRazorpayInstance = () => {
   if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) {
-    return null;
+    throw new BadRequestError('Online payments are not configured. Please contact support.');
   }
   return new Razorpay({
     key_id: env.RAZORPAY_KEY_ID,
@@ -64,21 +64,14 @@ export const initiatePayment = async (bookingId, userId, method = 'UPI') => {
   const amount = bookingChargeAmount(booking);
 
   const razorpay = getRazorpayInstance();
-
-  let razorpayOrderId = null;
-  let razorpayKeyId = null;
-
-  if (razorpay) {
-    // Create Razorpay Order
-    const order = await razorpay.orders.create({
-      amount: Math.round(amount * 100), // Amount in paise
-      currency: 'INR',
-      receipt: booking.bookingId,
-      notes: { bookingId: booking._id.toString(), userId },
-    });
-    razorpayOrderId = order.id;
-    razorpayKeyId = env.RAZORPAY_KEY_ID;
-  }
+  const order = await razorpay.orders.create({
+    amount: Math.round(amount * 100), // Amount in paise
+    currency: 'INR',
+    receipt: booking.bookingId,
+    notes: { bookingId: booking._id.toString(), userId },
+  });
+  const razorpayOrderId = order.id;
+  const razorpayKeyId = env.RAZORPAY_KEY_ID;
 
   // Create a Payment record
   const payment = await Payment.create({
