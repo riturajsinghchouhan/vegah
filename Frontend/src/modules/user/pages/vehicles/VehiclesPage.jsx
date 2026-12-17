@@ -186,11 +186,20 @@ const VehiclesPage = () => {
             <h2 className="text-[17px] font-bold text-app-text">Explore EV Fleet</h2>
             {!loading && (
               <span className="text-[11px] font-semibold bg-app-muted text-[#D1FF42] px-2 py-0.5 rounded-full">
-                {filteredVehicles.length} available
+                {filteredVehicles.filter((car) => !car.isOutOfStock).length} available
               </span>
             )}
           </div>
         </div>
+
+        {!loading && !error && vehicles.length > 0 && vehicles.every((car) => car.isOutOfStock) && (
+          <div className="mb-4 rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-center">
+            <p className="text-sm font-bold text-red-500">All scoots are out of stock</p>
+            <p className="mt-1 text-xs text-app-subtle">
+              You can browse the fleet, but booking is disabled until a scoot is back in stock.
+            </p>
+          </div>
+        )}
 
         {loading ? (
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5">
