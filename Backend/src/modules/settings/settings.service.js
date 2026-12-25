@@ -1,4 +1,6 @@
 import Setting from '../../models/Setting.js';
+import * as zohoPay from '../../integrations/zohoPay/zohoPay.client.js';
+import { BadRequestError } from '../../utils/errors.js';
 
 export const getSettings = async (category) => {
   const filter = {};
@@ -38,6 +40,24 @@ export const updateSettings = async (settingsData, adminId, category) => {
   // and saves them all back, so letting it through here would quietly undo a
   // rider switched off after the form was opened.
   delete payload.swapBlockedUsers;
+  // Read-only: which gateways have credentials (see settings/paymentGateway.js).
+  delete payload.paymentGatewayStatus;
+
+  // The online payment gateway. Switching to Zoho without its credentials
+  // would only fall back to Razorpay at checkout, so it is refused up front.
+  // A value already saved is let through, so a later .env change cannot stop
+  // the rest of the settings form from saving.
+  if (Object.prototype.hasOwnProperty.call(payload, 'paymentGateway')) {
+    const gateway = String(payload.paymentGateway || '').toUpperCase();
+    if (!['RAZORPAY', 'ZOHO'].includes(gateway)) {
+      throw new BadRequestError('Payment gateway must be RAZORPAY or ZOHO');
+    }
+    const previous = await Setting.findOne({ key: 'paymentGateway' }).lean();
+    if (gateway === 'ZOHO' && previous?.value !== 'ZOHO' && !zohoPay.isConfigured()) {
+      throw new BadRequestError('Zoho Payments is not configured on the server. Add the ZOHO_PAY_* variables to .env first.');
+    }
+    payload.paymentGateway = gateway;
+  }
 
   // Turning COD off stamps when it happened, because a booking taken while it
   // was still on may still be paid in cash (see settings/cod.js). Every

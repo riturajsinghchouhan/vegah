@@ -1,10 +1,8 @@
-import crypto from 'crypto';
 import Booking from '../../models/Booking.js';
 import Payment from '../../models/Payment.js';
 import Wallet from '../../models/Wallet.js';
 import WalletTransaction from '../../models/WalletTransaction.js';
-import env from '../../config/env.js';
-import razorpay from '../../config/razorpay.js';
+import * as gateway from '../payments/gateway.js';
 import { NotFoundError, BadRequestError, ConflictError, ForbiddenError } from '../../utils/errors.js';
 import { notifyUser, notifyAdmins } from '../../services/notification.service.js';
 import * as ledgerHooks from '../ledger/hooks.js';
@@ -16,7 +14,7 @@ import { isDepositOutstanding } from './deposit.utils.js';
 /**
  * Paying a security deposit the rider chose to defer at checkout.
  *
- * The deposit is paid the way the booking was: online through Razorpay, from
+ * The deposit is paid the way the booking was: online (Razorpay or Zoho), from
  * the wallet, or in cash at the hub. Cash cannot be paid from the app, so a
  * cash deposit is recorded by an admin when it is handed over. However it
  * arrives, it lands as a Payment with purpose DEPOSIT and the booking is
@@ -159,7 +157,7 @@ export const getDepositDue = async (bookingId, userId) => {
 };
 
 /**
- * The rider pays their deferred deposit. Online returns a Razorpay order for
+ * The rider pays their deferred deposit. Online returns a gateway order for
  * the app to open (finished by verifyDepositPayment); the wallet is debited on
  * the spot; cash is refused, because it is collected by the hub.
  */
@@ -221,14 +219,11 @@ export const payDeposit = async (bookingId, userId) => {
     return { method: 'WALLET', paid: true, booking: updated };
   }
 
-  if (!razorpay) {
-    throw new BadRequestError('Online payments are not configured. Please contact support.');
-  }
-
-  const order = await razorpay.orders.create({
-    amount: Math.round(amount * 100), // paise
-    currency: 'INR',
+  // Opened on whichever gateway the admin has selected (Settings > Payments).
+  const order = await gateway.createOrder({
+    amount,
     receipt: `${booking.bookingId}-DEP-${Date.now()}`.slice(0, 40),
+    description: 'Security deposit',
     notes: { bookingId: booking._id.toString(), userId: String(userId), purpose: 'DEPOSIT' },
   });
 
@@ -238,37 +233,36 @@ export const payDeposit = async (bookingId, userId) => {
     method: 'ONLINE',
     status: 'INITIATED',
     purpose: 'DEPOSIT',
-    razorpayOrderId: order.id,
-    idempotencyKey: `deposit-${booking._id}-${order.id}`,
+    ...order.paymentFields,
+    idempotencyKey: `deposit-${booking._id}-${order.orderId}`,
   });
 
   return {
     method: 'ONLINE',
     paid: false,
-    razorpayOrderId: order.id,
-    razorpayKeyId: env.RAZORPAY_KEY_ID,
+    ...order.checkout,
     amount,
     currency: 'INR',
     bookingId: booking.bookingId,
   };
 };
 
-export const verifyDepositPayment = async (bookingId, userId, { razorpayOrderId, razorpayPaymentId, razorpaySignature }) => {
+export const verifyDepositPayment = async (bookingId, userId, checkout) => {
   const booking = await loadOutstandingDeposit(bookingId, userId);
 
-  const payment = await Payment.findOne({ booking: booking._id, razorpayOrderId, purpose: 'DEPOSIT' });
+  const payment = await Payment.findOne({
+    booking: booking._id,
+    purpose: 'DEPOSIT',
+    ...gateway.orderQueryFrom(checkout),
+  });
   if (!payment) throw new NotFoundError('Deposit payment not found');
+  if (payment.status === 'SUCCESS') throw new ConflictError('This deposit payment has already been applied');
 
-  const expectedSignature = crypto
-    .createHmac('sha256', env.RAZORPAY_KEY_SECRET || '')
-    .update(`${razorpayOrderId}|${razorpayPaymentId}`)
-    .digest('hex');
-  if (!env.RAZORPAY_KEY_SECRET || expectedSignature !== razorpaySignature) {
-    if (payment.status !== 'SUCCESS') {
-      payment.status = 'FAILED';
-      await payment.save();
-    }
-    throw new BadRequestError('Payment verification failed: Invalid signature');
+  const verdict = await gateway.confirm(payment, checkout);
+  if (verdict.status === 'FAILED') {
+    payment.status = 'FAILED';
+    await payment.save();
+    throw new BadRequestError(verdict.message);
   }
 
   // Claimed atomically so a retried verify call cannot record it twice.
@@ -276,9 +270,7 @@ export const verifyDepositPayment = async (bookingId, userId, { razorpayOrderId,
     { _id: payment._id, status: { $ne: 'SUCCESS' } },
     {
       status: 'SUCCESS',
-      razorpayPaymentId,
-      razorpaySignature,
-      signatureVerified: true,
+      ...verdict.fields,
       paidAt: new Date(),
     },
     { new: true },

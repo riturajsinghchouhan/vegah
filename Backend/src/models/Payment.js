@@ -11,6 +11,12 @@ const paymentSchema = new Schema({
     enum: ['INITIATED', 'PENDING', 'SUCCESS', 'FAILED', 'REFUNDED', 'PARTIALLY_REFUNDED'],
     default: 'INITIATED',
   },
+  // Which gateway an online payment was opened on, and so must be confirmed
+  // on. Null for wallet and cash, and for online rows from before Zoho
+  // Payments, which are all Razorpay.
+  gateway: { type: String, enum: ['RAZORPAY', 'ZOHO', null], default: null },
+  zohoSessionId: { type: String, unique: true, sparse: true },
+  zohoPaymentId: { type: String, unique: true, sparse: true },
   razorpayOrderId: { type: String, unique: true, sparse: true },
   razorpayPaymentId: { type: String, unique: true, sparse: true },
   razorpaySignature: { type: String, default: null, select: false },

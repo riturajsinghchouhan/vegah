@@ -1,5 +1,4 @@
 import mongoose from 'mongoose';
-import crypto from 'crypto';
 import { v4 as uuidv4 } from 'uuid';
 import Booking from '../../models/Booking.js';
 import BatterySwapLog from '../../models/BatterySwapLog.js';
@@ -28,7 +27,7 @@ import { isDepositOutstanding } from './deposit.utils.js';
 import * as couponsService from '../coupons/coupons.service.js';
 import { NotFoundError, BadRequestError, ConflictError, ForbiddenError } from '../../utils/errors.js';
 import env from '../../config/env.js';
-import razorpay from '../../config/razorpay.js';
+import * as gateway from '../payments/gateway.js';
 import { getIO } from '../../config/socket.js';
 import { sendAdminBookingNotification, notifyUser, notifyAdmins } from '../../services/notification.service.js';
 import { sendNotificationToOwner } from '../../services/firebase.service.js';
@@ -1576,15 +1575,12 @@ export const createExtensionOrder = async (bookingId, userId, planId) => {
   const booking = await loadExtendableBooking(bookingId, userId);
   const plan = await findExtensionPlan(booking.vehicle, planId);
 
-  if (!razorpay) {
-    throw new BadRequestError('Online payments are not configured. Please contact support.');
-  }
-
-  const order = await razorpay.orders.create({
-    amount: Math.round(plan.price * 100), // paise
-    currency: 'INR',
+  // Opened on whichever gateway the admin has selected (Settings > Payments).
+  const order = await gateway.createOrder({
+    amount: plan.price,
     receipt: `${booking.bookingId}-EXT-${Date.now()}`.slice(0, 40),
-    notes: { bookingId: booking._id.toString(), userId, purpose: 'EXTENSION', planId: plan.id },
+    description: `Rental extension - ${plan.name}`,
+    notes: { bookingId: booking._id.toString(), userId: String(userId), purpose: 'EXTENSION', planId: plan.id },
   });
 
   await Payment.create({
@@ -1594,38 +1590,35 @@ export const createExtensionOrder = async (bookingId, userId, planId) => {
     status: 'INITIATED',
     purpose: 'EXTENSION',
     extensionPlan: plan.id,
-    razorpayOrderId: order.id,
-    idempotencyKey: `ext-${booking._id}-${order.id}`,
+    ...order.paymentFields,
+    idempotencyKey: `ext-${booking._id}-${order.orderId}`,
   });
 
   return {
     plan,
-    razorpayOrderId: order.id,
-    razorpayKeyId: env.RAZORPAY_KEY_ID,
+    ...order.checkout,
     amount: plan.price,
     currency: 'INR',
     bookingId: booking.bookingId,
   };
 };
 
-export const verifyExtensionPayment = async (bookingId, userId, { razorpayOrderId, razorpayPaymentId, razorpaySignature }) => {
+export const verifyExtensionPayment = async (bookingId, userId, checkout) => {
   const payment = await Payment.findOne({
     booking: bookingId,
-    razorpayOrderId,
     purpose: 'EXTENSION',
+    ...gateway.orderQueryFrom(checkout),
   });
   if (!payment) throw new NotFoundError('Extension payment not found');
+  if (payment.status === 'SUCCESS') {
+    throw new ConflictError('This extension payment has already been applied');
+  }
 
-  const expectedSignature = crypto
-    .createHmac('sha256', env.RAZORPAY_KEY_SECRET || '')
-    .update(`${razorpayOrderId}|${razorpayPaymentId}`)
-    .digest('hex');
-  if (!env.RAZORPAY_KEY_SECRET || expectedSignature !== razorpaySignature) {
-    if (payment.status !== 'SUCCESS') {
-      payment.status = 'FAILED';
-      await payment.save();
-    }
-    throw new BadRequestError('Payment verification failed: Invalid signature');
+  const verdict = await gateway.confirm(payment, checkout);
+  if (verdict.status === 'FAILED') {
+    payment.status = 'FAILED';
+    await payment.save();
+    throw new BadRequestError(verdict.message);
   }
 
   // Claim the payment atomically so a retried verify call cannot extend twice.
@@ -1633,9 +1626,7 @@ export const verifyExtensionPayment = async (bookingId, userId, { razorpayOrderI
     { _id: payment._id, status: { $ne: 'SUCCESS' } },
     {
       status: 'SUCCESS',
-      razorpayPaymentId,
-      razorpaySignature,
-      signatureVerified: true,
+      ...verdict.fields,
       paidAt: new Date(),
     },
     { new: true },

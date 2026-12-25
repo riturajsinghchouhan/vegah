@@ -14,7 +14,8 @@ export const initiatePayment = async (req, res, next) => {
 
 export const verifyPayment = async (req, res, next) => {
   try {
-    const result = await paymentsService.verifyPayment(req.body);
+    const userId = (req.user.id || req.user._id).toString();
+    const result = await paymentsService.verifyPayment({ ...req.body, userId });
     sendSuccess(res, 200, 'Payment verified and booking confirmed', result);
   } catch (error) {
     next(error);

@@ -200,7 +200,7 @@ export const getReportsData = async (query = {}) => {
     .sort({ createdAt: -1 })
     .limit(10);
   const recentTransactions = recentPaymentsRaw.map(p => ({
-    tid: p.razorpayPaymentId || p._id.toString().substring(0, 8).toUpperCase(),
+    tid: p.razorpayPaymentId || p.zohoPaymentId || p._id.toString().substring(0, 8).toUpperCase(),
     bid: p.booking?.bookingId || '-',
     date: p.createdAt ? new Date(p.createdAt).toLocaleString('en-IN', { dateStyle: 'short', timeStyle: 'short' }) : '-',
     method: p.method || 'UPI',

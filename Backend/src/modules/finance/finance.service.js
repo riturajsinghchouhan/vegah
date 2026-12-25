@@ -68,7 +68,7 @@ export const getSettlements = async (query = {}) => {
   return {
     settlements: payments.map(p => ({
       id: p._id,
-      paymentId: p.razorpayPaymentId || p._id,
+      paymentId: p.razorpayPaymentId || p.zohoPaymentId || p._id,
       amount: p.amount,
       gatewayFee: (p.amount * 0.02).toFixed(2), // 2% gateway fee standard
       netSettlement: (p.amount * 0.98).toFixed(2),

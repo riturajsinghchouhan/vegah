@@ -1,5 +1,12 @@
 import React, { useState, useEffect } from "react";
-import { Save, Building, Calendar, DollarSign, Bell, Shield, User, Loader2, BatteryCharging } from "lucide-react";
+import { Save, Building, Calendar, DollarSign, Bell, Shield, User, Loader2, BatteryCharging, CreditCard } from "lucide-react";
+
+// The gateways the Payments tab offers. The server reports which have their
+// credentials in .env (paymentGatewayStatus); a missing one cannot be picked.
+const PAYMENT_GATEWAYS = [
+  { id: "RAZORPAY", name: "Razorpay", env: "RAZORPAY_KEY_ID / RAZORPAY_KEY_SECRET" },
+  { id: "ZOHO", name: "Zoho Payments", env: "ZOHO_PAY_*" },
+];
 import { adminService } from "../services/adminService";
 import SwapAccessSettings from "../components/SwapAccessSettings";
 
@@ -24,6 +31,8 @@ export default function AdminSettings() {
     // admin turns it on; see Booking tab.
     depositPayLaterEnabled: false,
     depositPayLaterDays: "3",
+    // Which gateway takes online payments; see Payments tab.
+    paymentGateway: "RAZORPAY",
     securityDeposit: "1000",
     // Late returns are billed per day at this rate, after the grace days below.
     lateFeePerDay: "0",
@@ -61,6 +70,7 @@ export default function AdminSettings() {
       // The per-rider swap list is saved by its own switches (Battery Swap tab).
       const payload = { ...settings };
       delete payload.swapBlockedUsers;
+      delete payload.paymentGatewayStatus;
       await adminService.updateSettings(payload);
       alert("Settings updated successfully!");
     } catch (err) {
@@ -74,6 +84,7 @@ export default function AdminSettings() {
     { id: "General", icon: Building },
     { id: "Booking", icon: Calendar },
     { id: "Pricing", icon: DollarSign },
+    { id: "Payments", icon: CreditCard },
     { id: "Notifications", icon: Bell },
     { id: "Battery Swap", icon: BatteryCharging },
     { id: "Admin", icon: Shield },
@@ -397,6 +408,57 @@ export default function AdminSettings() {
                           />
                         </div>
                       </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Payment Gateway */}
+                {activeTab === "Payments" && (
+                  <div>
+                    <div className="p-6 border-b border-gray-100">
+                      <h3 className="text-lg font-semibold text-gray-900">Payment Gateway</h3>
+                      <p className="text-sm text-gray-500 mt-1">
+                        Choose which gateway riders pay through online: bookings, plan extensions and deferred deposits.
+                      </p>
+                    </div>
+                    <div className="p-6 space-y-3 max-w-xl">
+                      {PAYMENT_GATEWAYS.map((gateway) => {
+                        const selected = String(settings.paymentGateway || "RAZORPAY").toUpperCase() === gateway.id;
+                        // Unknown (older server) counts as available; the server still checks.
+                        const available = settings.paymentGatewayStatus?.[gateway.id] !== false;
+                        return (
+                          <label
+                            key={gateway.id}
+                            className={`flex items-start gap-3 rounded-lg border p-4 ${
+                              selected ? "border-blue-500 bg-blue-50" : "border-gray-200"
+                            } ${available ? "cursor-pointer" : "cursor-not-allowed opacity-60"}`}
+                          >
+                            <input
+                              type="radio"
+                              name="paymentGateway"
+                              value={gateway.id}
+                              checked={selected}
+                              disabled={!available && !selected}
+                              onChange={() => setSettings({ ...settings, paymentGateway: gateway.id })}
+                              className="w-4 h-4 text-blue-600 mt-1"
+                            />
+                            <div>
+                              <p className="font-medium text-gray-900">{gateway.name}</p>
+                              {available ? (
+                                <p className="text-sm text-gray-500">Credentials found on the server.</p>
+                              ) : (
+                                <p className="text-sm text-amber-700">
+                                  Not configured. Add {gateway.env} to the backend .env first.
+                                </p>
+                              )}
+                            </div>
+                          </label>
+                        );
+                      })}
+                      <p className="text-xs text-gray-500 pt-2">
+                        Switching only affects payments started after you save. A payment already in progress is
+                        finished on the gateway it started on.
+                      </p>
                     </div>
                   </div>
                 )}

@@ -10,6 +10,7 @@ import { walletService } from "../../../../services/walletService";
 import { adminService } from "../../../admin/services/adminService";
 import { formatCurrency } from "../../../../utils/formatters";
 import { loadRazorpayScript } from "../../../../utils/razorpay";
+import { openZohoCheckout } from "../../../../utils/zohoPay";
 
 import { useEffect, useRef, useState } from "react";
 
@@ -174,6 +175,31 @@ const PaymentPage = () => {
         bookingService.initiatePayment(createdBooking.id, 'ONLINE'),
       ]);
 
+      // The admin has switched online payments to Zoho (Settings > Payments).
+      if (paymentData?.gateway === "ZOHO") {
+        const zohoPaymentId = await openZohoCheckout(paymentData.zoho, {
+          amount: paymentData.amount,
+          description: "Booking Payment",
+        });
+        if (!zohoPaymentId) return; // closed the window without paying
+
+        try {
+          await bookingService.verifyPayment({
+            bookingId: createdBooking.id,
+            zohoSessionId: paymentData.zoho.sessionId,
+            zohoPaymentId,
+            method: 'ONLINE'
+          });
+        } catch (err) {
+          toast.error(err.response?.data?.message || "Payment verification failed. Please contact support.");
+          return;
+        }
+        setLatestBooking(fullBookingInfo);
+        resetBooking();
+        navigate("/user/booking/success");
+        return;
+      }
+
       if (!sdkLoaded || !window.Razorpay) {
         toast.error("Could not load the payment window. Please check your connection and try again.");
         return;
@@ -218,7 +244,8 @@ const PaymentPage = () => {
     } catch (error) {
       console.error(error);
       const responseData = error.response?.data;
-      let errorMessage = responseData?.message || "Failed to process payment";
+      // A checkout widget error (no HTTP response) carries its own message.
+      let errorMessage = responseData?.message || (!error.response && error.message) || "Failed to process payment";
       
       // If there are validation details, show what is missing/invalid
       if (responseData?.error?.details) {

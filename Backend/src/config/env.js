@@ -94,6 +94,20 @@ const envSchema = Joi.object({
   ZOHO_CLIENT_SECRET: Joi.string().allow(''),
   ZOHO_REFRESH_TOKEN: Joi.string().allow(''),
   ZOHO_ORGANIZATION_ID: Joi.string().allow(''),
+
+  // Zoho Payments, the checkout gateway (Admin > Settings > Payments picks it
+  // over Razorpay). It may share the Zoho Books self client: the client id and
+  // secret fall back to ZOHO_CLIENT_ID / ZOHO_CLIENT_SECRET when left empty,
+  // but the refresh token must be its own, minted with the ZohoPay scopes.
+  ZOHO_PAY_ENABLED: Joi.boolean().default(false),
+  ZOHO_PAY_ACCOUNTS_URL: Joi.string().uri().allow(''),
+  ZOHO_PAY_API_BASE_URL: Joi.string().uri().default('https://payments.zoho.in/api/v1'),
+  ZOHO_PAY_ACCOUNT_ID: Joi.string().allow(''),
+  ZOHO_PAY_API_KEY: Joi.string().allow(''),
+  ZOHO_PAY_CLIENT_ID: Joi.string().allow(''),
+  ZOHO_PAY_CLIENT_SECRET: Joi.string().allow(''),
+  ZOHO_PAY_REFRESH_TOKEN: Joi.string().allow(''),
+  ZOHO_PAY_WEBHOOK_SIGNING_KEY: Joi.string().allow(''),
 }).unknown(true);
 
 const { error, value: envVars } = envSchema.validate(process.env);

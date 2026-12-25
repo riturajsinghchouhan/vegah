@@ -23,7 +23,14 @@ app.use(cors({
 import path from 'path';
 
 // Request parsing
-app.use(express.json({ limit: '50mb' }));
+app.use(express.json({
+  limit: '50mb',
+  // Webhook signatures are computed over the exact bytes sent, which the
+  // parsed body no longer is.
+  verify: (req, _res, buf) => {
+    if (req.originalUrl?.startsWith('/api/payments/zoho/webhook')) req.rawBody = buf;
+  },
+}));
 app.use(express.urlencoded({ extended: true, limit: '50mb' }));
 app.use(cookieParser());
 

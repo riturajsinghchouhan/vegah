@@ -173,11 +173,18 @@ export const extensionVerifySchema = {
   params: Joi.object({
     id: Joi.string().hex().length(24).required(),
   }),
-  body: Joi.object({
-    razorpayOrderId: Joi.string().required(),
-    razorpayPaymentId: Joi.string().required(),
-    razorpaySignature: Joi.string().required(),
-  }),
+  // Whatever the checkout reported, from whichever gateway the order was opened on.
+  body: Joi.alternatives().try(
+    Joi.object({
+      razorpayOrderId: Joi.string().required(),
+      razorpayPaymentId: Joi.string().required(),
+      razorpaySignature: Joi.string().required(),
+    }),
+    Joi.object({
+      zohoSessionId: Joi.string().required(),
+      zohoPaymentId: Joi.string().required(),
+    }),
+  ),
 };
 
 // The rider pays a deferred deposit. The method is not chosen here: it is the

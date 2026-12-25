@@ -132,7 +132,7 @@ export const pushPayment = async (paymentOrId, { force = false } = {}) => {
       payment_mode: zohoModeOf(payment.method),
       amount,
       date: toZohoDate(payment.paidAt || payment.updatedAt || new Date()),
-      reference_number: payment.razorpayPaymentId || String(payment._id),
+      reference_number: payment.razorpayPaymentId || payment.zohoPaymentId || String(payment._id),
       account_id: accountId,
       invoices: [{ invoice_id: zohoInvoiceId, amount_applied: applied }],
       description: `Booking ${taxInvoice.bookingId || ''}`.trim(),

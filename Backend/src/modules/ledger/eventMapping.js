@@ -105,7 +105,7 @@ export const recognitionSchedule = (booking) => {
 export const onlinePaymentCaptured = (payment, booking) => ({
   eventType: 'E3_PAYMENT_CAPTURED',
   date: payment.paidAt || payment.updatedAt || new Date(),
-  narration: `Booking ${booking.bookingId} — ${payment.razorpayPaymentId || 'online payment'} captured`,
+  narration: `Booking ${booking.bookingId} — ${payment.razorpayPaymentId || payment.zohoPaymentId || 'online payment'} captured`,
   source: { model: 'Payment', id: payment._id, idempotencyKey: `E3:${payment._id}` },
   lines: used([
     dr('GATEWAY_RECEIVABLE', toPaise(payment.amount)),

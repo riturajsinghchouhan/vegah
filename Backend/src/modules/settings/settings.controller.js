@@ -2,10 +2,13 @@ import * as settingsService from './settings.service.js';
 import { sendSuccess } from '../../utils/response.js';
 import * as depositPayLater from './depositPayLater.js';
 import * as swapAccess from './swapAccess.js';
+import * as paymentGateway from './paymentGateway.js';
 
 export const getSettings = async (req, res, next) => {
   try {
     const settings = await settingsService.getSettings(req.query.category);
+    // So the Payments tab can grey out a gateway whose credentials are missing.
+    settings.paymentGatewayStatus = paymentGateway.availability();
     sendSuccess(res, 200, 'Settings fetched successfully', settings);
   } catch (error) {
     next(error);

@@ -1,11 +1,9 @@
-import Razorpay from 'razorpay';
-import crypto from 'crypto';
 import Payment from '../../models/Payment.js';
 import Booking from '../../models/Booking.js';
 import Wallet from '../../models/Wallet.js';
 import WalletTransaction from '../../models/WalletTransaction.js';
-import env from '../../config/env.js';
 import { NotFoundError, BadRequestError } from '../../utils/errors.js';
+import * as gateway from './gateway.js';
 import { handleStatusTransition } from '../bookings/bookings.service.js';
 import { BOOKING_STATUS } from '../bookings/bookings.constants.js';
 import * as ledgerHooks from '../ledger/hooks.js';
@@ -35,16 +33,6 @@ const assertNotAlreadyPaid = async (bookingId) => {
 
 const isDuplicateKeyError = (error) => error?.code === 11000;
 
-const getRazorpayInstance = () => {
-  if (!env.RAZORPAY_KEY_ID || !env.RAZORPAY_KEY_SECRET) {
-    throw new BadRequestError('Online payments are not configured. Please contact support.');
-  }
-  return new Razorpay({
-    key_id: env.RAZORPAY_KEY_ID,
-    key_secret: env.RAZORPAY_KEY_SECRET,
-  });
-};
-
 export const initiatePayment = async (bookingId, userId, method = 'UPI') => {
   const booking = await Booking.findById(bookingId).select('-kycDocuments');
   if (!booking) throw new NotFoundError('Booking not found');
@@ -63,23 +51,20 @@ export const initiatePayment = async (bookingId, userId, method = 'UPI') => {
   // the deposit later.
   const amount = bookingChargeAmount(booking);
 
-  const razorpay = getRazorpayInstance();
-  const order = await razorpay.orders.create({
-    amount: Math.round(amount * 100), // Amount in paise
-    currency: 'INR',
+  // Opened on whichever gateway the admin has selected (Settings > Payments).
+  const order = await gateway.createOrder({
+    amount,
     receipt: booking.bookingId,
-    notes: { bookingId: booking._id.toString(), userId },
+    description: 'Booking payment',
+    notes: { bookingId: booking._id.toString(), userId: String(userId) },
   });
-  const razorpayOrderId = order.id;
-  const razorpayKeyId = env.RAZORPAY_KEY_ID;
 
-  // Create a Payment record
   const payment = await Payment.create({
     booking: booking._id,
     amount,
     method,
     status: 'INITIATED',
-    razorpayOrderId,
+    ...order.paymentFields,
     idempotencyKey: `pay-${booking._id}-${Date.now()}`,
   });
 
@@ -88,60 +73,67 @@ export const initiatePayment = async (bookingId, userId, method = 'UPI') => {
 
   return {
     payment,
-    razorpayOrderId,
-    razorpayKeyId,
+    ...order.checkout,
     amount,
     currency: 'INR',
     bookingId: booking.bookingId,
   };
 };
 
-export const verifyPayment = async ({ bookingId, razorpayOrderId, razorpayPaymentId, razorpaySignature, method }) => {
+/**
+ * Confirms an online booking payment with the gateway it was opened on. Called
+ * by the app once checkout closes, and by the Zoho webhook, so a second call
+ * for a payment already confirmed just returns it.
+ *
+ * Without the gateway's proof nothing is marked paid. This used to accept a
+ * call with no signature at all as verified.
+ */
+export const verifyPayment = async ({ bookingId, userId, method, ...checkout }) => {
   const booking = await Booking.findById(bookingId).select('-kycDocuments');
   if (!booking) throw new NotFoundError('Booking not found');
 
-  const paymentQuery = razorpayOrderId 
-    ? { booking: bookingId, razorpayOrderId }
-    : { booking: bookingId };
-    
-  const payment = await Payment.findOne(paymentQuery).sort({ createdAt: -1 }).select('+razorpaySignature');
-  if (!payment) throw new NotFoundError('Payment record not found');
-
-  let signatureVerified = false;
-
-  if (razorpayOrderId && razorpayPaymentId && razorpaySignature && env.RAZORPAY_KEY_SECRET) {
-    const expectedSignature = crypto
-      .createHmac('sha256', env.RAZORPAY_KEY_SECRET)
-      .update(`${razorpayOrderId}|${razorpayPaymentId}`)
-      .digest('hex');
-
-    signatureVerified = expectedSignature === razorpaySignature;
-
-    if (!signatureVerified) {
-      payment.status = 'FAILED';
-      await payment.save();
-      await handleStatusTransition(bookingId, BOOKING_STATUS.PAYMENT_FAILED);
-      throw new BadRequestError('Payment verification failed: Invalid signature');
-    }
-  } else {
-    signatureVerified = true;
+  if (userId && booking.user.toString() !== String(userId)) {
+    throw new BadRequestError('Unauthorized access to this booking');
   }
 
-  payment.status = 'SUCCESS';
-  payment.razorpayOrderId = razorpayOrderId || payment.razorpayOrderId;
-  payment.razorpayPaymentId = razorpayPaymentId;
-  payment.razorpaySignature = razorpaySignature;
-  payment.signatureVerified = signatureVerified;
-  payment.method = method || payment.method;
-  payment.paidAt = new Date();
-  await payment.save();
+  const payment = await Payment.findOne({
+    booking: booking._id,
+    purpose: 'BOOKING',
+    ...gateway.orderQueryFrom(checkout),
+  });
+  if (!payment) throw new NotFoundError('Payment record not found');
+
+  if (payment.status === 'SUCCESS') return { payment, booking };
+
+  const verdict = await gateway.confirm(payment, checkout);
+  if (verdict.status === 'FAILED') {
+    payment.status = 'FAILED';
+    await payment.save();
+    await handleStatusTransition(bookingId, BOOKING_STATUS.PAYMENT_FAILED);
+    throw new BadRequestError(verdict.message);
+  }
+
+  // Claimed atomically: the app and the webhook can both get here.
+  const claimed = await Payment.findOneAndUpdate(
+    { _id: payment._id, status: { $ne: 'SUCCESS' } },
+    {
+      status: 'SUCCESS',
+      ...verdict.fields,
+      method: method || payment.method,
+      paidAt: new Date(),
+    },
+    { new: true },
+  );
+  if (!claimed) {
+    return { payment: await Payment.findById(payment._id), booking: await Booking.findById(bookingId).select('-kycDocuments') };
+  }
 
   const updatedBooking = await handleStatusTransition(bookingId, BOOKING_STATUS.PENDING_VERIFICATION);
 
   // Non-blocking: a ledger problem must not fail a verified payment.
-  await ledgerHooks.onPaymentSucceeded(payment, booking);
+  await ledgerHooks.onPaymentSucceeded(claimed, booking);
 
-  return { payment, booking: updatedBooking };
+  return { payment: claimed, booking: updatedBooking };
 };
 
 /**

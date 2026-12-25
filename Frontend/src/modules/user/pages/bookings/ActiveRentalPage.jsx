@@ -22,6 +22,7 @@ import { useBooking } from "../../../../hooks/useBooking";
 import { initSocket } from "../../../../services/socketService";
 import { formatCurrency, describeRentalDays } from "../../../../utils/formatters";
 import { loadRazorpayScript } from "../../../../utils/razorpay";
+import { openZohoCheckout } from "../../../../utils/zohoPay";
 
 const IN_TRIP_STATUSES = "ACTIVE,OVERDUE,PENDING_RETURN";
 
@@ -209,6 +210,28 @@ const ActiveRentalPage = () => {
         return;
       }
 
+      if (result?.gateway === "ZOHO") {
+        try {
+          const zohoPaymentId = await openZohoCheckout(result.zoho, {
+            amount: result.amount,
+            description: "Security deposit",
+          });
+          if (zohoPaymentId) {
+            await bookingService.verifyDepositPayment(targetId, {
+              zohoSessionId: result.zoho.sessionId,
+              zohoPaymentId,
+            });
+            await afterPaid();
+          }
+        } catch (err) {
+          console.error("Deposit payment failed:", err);
+          setDepositError(err?.response?.data?.message || err?.message || "Payment failed! Please try again.");
+        } finally {
+          setPayingDeposit(false);
+        }
+        return;
+      }
+
       if (!sdkLoaded || !window.Razorpay) {
         setDepositError("Could not load the payment window. Please check your connection and try again.");
         setPayingDeposit(false);
@@ -342,6 +365,30 @@ const ActiveRentalPage = () => {
         loadRazorpayScript(),
         bookingService.createExtensionOrder(targetId, plan.id),
       ]);
+
+      if (order?.gateway === "ZOHO") {
+        try {
+          const zohoPaymentId = await openZohoCheckout(order.zoho, {
+            amount: order.amount,
+            description: `Rental extension - ${plan.name}`,
+          });
+          if (zohoPaymentId) {
+            setExtending(true);
+            await bookingService.verifyExtensionPayment(targetId, {
+              zohoSessionId: order.zoho.sessionId,
+              zohoPaymentId,
+            });
+            await afterExtended(`Payment received. Rental extended with the ${plan.name}.`);
+          }
+        } catch (err) {
+          console.error("Extension payment failed:", err);
+          setPlanError(err?.response?.data?.message || err?.message || "Payment failed! Please try again.");
+        } finally {
+          setExtending(false);
+          setPayingPlanId(null);
+        }
+        return;
+      }
 
       if (!sdkLoaded || !window.Razorpay) {
         setPlanError("Could not load the payment window. Please check your connection and try again.");
@@ -717,7 +764,7 @@ const ActiveRentalPage = () => {
                   </div>
                   <div>
                     <p className="text-sm font-semibold text-app-text">Pay online</p>
-                    <p className="text-xs text-app-subtle">UPI, card or net banking via Razorpay</p>
+                    <p className="text-xs text-app-subtle">UPI, card or net banking</p>
                   </div>
                 </button>
                 {codEnabled && (
