@@ -59,6 +59,8 @@ const envSchema = Joi.object({
   SMSHUB_SENDER_ID: Joi.string().allow(''),
   SMSHUB_TEMPLATE_ID: Joi.string().allow(''),
   SMSHUB_ENTITY_ID: Joi.string().allow(''),
+  // Cloudflare Worker relay address; empty = call SMS India Hub directly
+  SMS_INDIA_HUB_URL: Joi.string().trim().uri({ scheme: ['http', 'https'] }).allow(''),
   
   OTP_EXPIRY_MINUTES: Joi.number().default(10),
   OTP_EXPIRY_SECONDS: Joi.number().default(300),
