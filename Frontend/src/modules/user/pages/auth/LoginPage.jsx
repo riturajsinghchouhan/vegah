@@ -12,6 +12,7 @@ const LoginPage = () => {
   const [cities, setCities] = useState([]);
   const [loadingCities, setLoadingCities] = useState(true);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const dropdownRef = useRef(null);
 
@@ -59,8 +60,17 @@ const LoginPage = () => {
     if (!phone || phone.length < 10 || !city) return;
     
     setLoading(true);
-    await requestOtp(`+91${phone}`);
-    navigate("/user/otp", { state: { phone: `+91${phone}`, city } });
+    setError("");
+    try {
+      await requestOtp(`+91${phone}`);
+      navigate("/user/otp", { state: { phone: `+91${phone}`, city } });
+    } catch (err) {
+      console.error("OTP request failed", err);
+      setError(
+        err?.response?.data?.message || "Could not send the OTP. Please try again."
+      );
+      setLoading(false);
+    }
   };
 
   const displayCities = cities.length > 0 ? cities : ["Indore", "Bhopal", "Pune", "Bangalore"];
@@ -164,6 +174,12 @@ const LoginPage = () => {
               className="flex-1 h-full bg-transparent px-3 text-[15px] font-medium text-app-text placeholder:text-app-subtle placeholder:font-normal focus:outline-none"
             />
           </div>
+
+          {error && (
+            <p role="alert" className="mt-3 text-[13px] font-semibold text-red-400">
+              {error}
+            </p>
+          )}
 
           {/* Continue Button */}
           <button 

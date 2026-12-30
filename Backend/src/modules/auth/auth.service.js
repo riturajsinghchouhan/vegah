@@ -34,6 +34,13 @@ const isTestPhone = (phone) => {
 
 // In-memory store fallback for OTP when Redis is disabled
 const memoryOtpStore = new Map();
+const memoryOtpTimers = new Map();
+
+const clearMemoryOtp = (key) => {
+  clearTimeout(memoryOtpTimers.get(key));
+  memoryOtpTimers.delete(key);
+  memoryOtpStore.delete(key);
+};
 
 export const requestOtp = async (phone) => {
   // Check rate limit in Redis manually if needed, but we have middleware for it
@@ -54,10 +61,13 @@ export const requestOtp = async (phone) => {
     await redisClient.setex(key, env.OTP_EXPIRY_SECONDS, hashedOtp);
   } else {
     const key = `otp:${phone}`;
+    // Cancel the previous OTP's expiry timer so it can't delete a resent OTP early
+    clearMemoryOtp(key);
     memoryOtpStore.set(key, hashedOtp);
-    setTimeout(() => {
-      memoryOtpStore.delete(key);
-    }, env.OTP_EXPIRY_SECONDS * 1000);
+    memoryOtpTimers.set(
+      key,
+      setTimeout(() => clearMemoryOtp(key), env.OTP_EXPIRY_SECONDS * 1000)
+    );
   }
 
   // Send OTP (bypass SMS sending for test numbers or when default OTP is enabled)
@@ -96,7 +106,7 @@ export const verifyOtp = async (phone, otp) => {
   if (env.REDIS_ENABLED && redisClient) {
     await redisClient.del(key);
   } else {
-    memoryOtpStore.delete(key);
+    clearMemoryOtp(key);
   }
 
   // Find or create user
