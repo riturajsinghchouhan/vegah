@@ -3,15 +3,22 @@ import { useState, useRef, useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../../../../hooks/useAuth";
 
+const RESEND_SECONDS = 30;
+
 const OtpPage = () => {
   const routerLocation = useLocation();
   const navigate = useNavigate();
-  const { verifyOtp, user } = useAuth();
+  const { requestOtp, verifyOtp, user } = useAuth();
   const [otp, setOtp] = useState(["", "", "", ""]);
   const [loading, setLoading] = useState(false);
   // A rejected OTP used to be swallowed into console.error, so the screen looked
   // identical whether the code was right or wrong.
   const [error, setError] = useState("");
+  // Count down to a fixed time, so the timer stays right even if the browser
+  // pauses it while the user is in their SMS app.
+  const [resendAt, setResendAt] = useState(() => Date.now() + RESEND_SECONDS * 1000);
+  const [secondsLeft, setSecondsLeft] = useState(RESEND_SECONDS);
+  const [resending, setResending] = useState(false);
   const inputRefs = useRef([]);
   // Track whether OTP was actually submitted (not just mounted while already logged in)
   const otpSubmitted = useRef(false);
@@ -22,6 +29,15 @@ const OtpPage = () => {
       inputRefs.current[0].focus();
     }
   }, []);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      const left = Math.max(0, Math.ceil((resendAt - Date.now()) / 1000));
+      setSecondsLeft(left);
+      if (left === 0) clearInterval(interval);
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [resendAt]);
 
   // Safe navigation after authentication state updates
   // Only triggers when OTP was actually submitted (not on initial mount)
@@ -91,6 +107,31 @@ const OtpPage = () => {
     }
   };
 
+  const handleResend = async () => {
+    if (secondsLeft > 0 || resending || loading) return;
+    if (!routerLocation.state?.phone) {
+      navigate("/user/login", { replace: true });
+      return;
+    }
+
+    setResending(true);
+    setError("");
+    try {
+      await requestOtp(phoneNumber);
+      setOtp(["", "", "", ""]);
+      inputRefs.current[0]?.focus();
+      setSecondsLeft(RESEND_SECONDS);
+      setResendAt(Date.now() + RESEND_SECONDS * 1000);
+    } catch (err) {
+      console.error("OTP resend failed", err);
+      setError(
+        err?.response?.data?.message || "Could not resend the OTP. Please try again."
+      );
+    } finally {
+      setResending(false);
+    }
+  };
+
   const isOtpComplete = otp.every(digit => digit !== "");
   const phoneNumber = routerLocation.state?.phone ?? "your phone number";
   const city = routerLocation.state?.city ?? "";
@@ -151,8 +192,17 @@ const OtpPage = () => {
 
           <div className="flex items-center justify-between mb-8">
             <p className="text-[13px] text-app-subtle font-medium">Didn't receive code?</p>
-            <button type="button" className="text-[13px] font-bold text-[#D1FF42] hover:underline">
-              Resend in 00:30
+            <button
+              type="button"
+              onClick={handleResend}
+              disabled={secondsLeft > 0 || resending || loading}
+              className="text-[13px] font-bold text-[#D1FF42] enabled:hover:underline disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              {resending
+                ? "Sending..."
+                : secondsLeft > 0
+                  ? `Resend in 00:${String(secondsLeft).padStart(2, "0")}`
+                  : "Resend OTP"}
             </button>
           </div>
 
