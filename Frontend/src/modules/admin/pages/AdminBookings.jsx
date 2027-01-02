@@ -13,6 +13,7 @@ import ExtensionRequestsPanel from '../components/ExtensionRequestsPanel';
 import SwapMonitorPanel, { BookingSwapsSection } from '../components/SwapMonitorPanel';
 import { initSocket } from '@/services/socketService';
 import { requestNotificationPermission, onForegroundMessage } from '@/config/firebase';
+import { WriteOnly } from '../context/AdminAccessContext';
 
 const BOOKINGS_POLL_INTERVAL_MS = 15000;
 const NEEDS_APPROVAL_STATUSES = ['RESERVED', 'PENDING_VERIFICATION', 'PAYMENT_INITIATED'];
@@ -391,20 +392,24 @@ export default function AdminBookings() {
           </div>
           
           <div className="flex items-center gap-3 self-end md:self-auto">
-            <button
-              onClick={() => handleApproveBooking(newBookingAlert._id || newBookingAlert.id)}
-              disabled={actionLoading === (newBookingAlert._id || newBookingAlert.id)}
-              className="bg-white text-emerald-700 font-bold px-4 py-2 rounded-lg text-sm shadow-md hover:bg-emerald-50 transition-colors disabled:opacity-50"
-            >
-              {actionLoading === (newBookingAlert._id || newBookingAlert.id) ? 'Processing...' : 'Approve'}
-            </button>
-            <button
-              onClick={() => handleRejectBooking(newBookingAlert._id || newBookingAlert.id)}
-              disabled={actionLoading === (newBookingAlert._id || newBookingAlert.id)}
-              className="bg-red-500 text-white font-bold px-4 py-2 rounded-lg text-sm shadow-md hover:bg-red-600 transition-colors disabled:opacity-50"
-            >
-              Reject
-            </button>
+            <WriteOnly>
+              <button
+                onClick={() => handleApproveBooking(newBookingAlert._id || newBookingAlert.id)}
+                disabled={actionLoading === (newBookingAlert._id || newBookingAlert.id)}
+                className="bg-white text-emerald-700 font-bold px-4 py-2 rounded-lg text-sm shadow-md hover:bg-emerald-50 transition-colors disabled:opacity-50"
+              >
+                {actionLoading === (newBookingAlert._id || newBookingAlert.id) ? 'Processing...' : 'Approve'}
+              </button>
+            </WriteOnly>
+            <WriteOnly>
+              <button
+                onClick={() => handleRejectBooking(newBookingAlert._id || newBookingAlert.id)}
+                disabled={actionLoading === (newBookingAlert._id || newBookingAlert.id)}
+                className="bg-red-500 text-white font-bold px-4 py-2 rounded-lg text-sm shadow-md hover:bg-red-600 transition-colors disabled:opacity-50"
+              >
+                Reject
+              </button>
+            </WriteOnly>
             <button 
               onClick={() => setNewBookingAlert(null)}
               className="p-2 hover:bg-emerald-700 rounded-lg text-emerald-100 hover:text-white transition-colors border border-emerald-500"
@@ -853,39 +858,45 @@ function AllBookingsTable({ allBookings, onApprove, onReject, onConfirmPickup, a
                     <div className="flex items-center justify-center gap-2">
                       {isNeedsApproval ? (
                         <>
-                          <button
-                            title="Approve Booking"
-                            className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-md transition-all active:scale-95 disabled:opacity-50"
-                            onClick={() => onApprove(bId)}
-                            disabled={isLoadingThis}
-                          >
-                            <CheckCircle size={16} />
-                            {isLoadingThis ? 'Approving...' : 'Approve'}
-                          </button>
-                          <button
-                            title="Reject Booking"
-                            className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-red-700 bg-red-50 border border-red-200 hover:bg-red-100 rounded-xl transition-all active:scale-95 disabled:opacity-50"
-                            onClick={() => {
-                              if (window.confirm("Are you sure you want to reject this booking?")) {
-                                onReject(bId);
-                              }
-                            }}
-                            disabled={isLoadingThis}
-                          >
-                            <X size={16} />
-                            Reject
-                          </button>
+                          <WriteOnly>
+                            <button
+                              title="Approve Booking"
+                              className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-md transition-all active:scale-95 disabled:opacity-50"
+                              onClick={() => onApprove(bId)}
+                              disabled={isLoadingThis}
+                            >
+                              <CheckCircle size={16} />
+                              {isLoadingThis ? 'Approving...' : 'Approve'}
+                            </button>
+                          </WriteOnly>
+                          <WriteOnly>
+                            <button
+                              title="Reject Booking"
+                              className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-red-700 bg-red-50 border border-red-200 hover:bg-red-100 rounded-xl transition-all active:scale-95 disabled:opacity-50"
+                              onClick={() => {
+                                if (window.confirm("Are you sure you want to reject this booking?")) {
+                                  onReject(bId);
+                                }
+                              }}
+                              disabled={isLoadingThis}
+                            >
+                              <X size={16} />
+                              Reject
+                            </button>
+                          </WriteOnly>
                         </>
                       ) : isAwaitingHandover ? (
-                        <button
-                          title="Customer has collected the EV - start the trip timer"
-                          className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-[#143d27] rounded-xl shadow-md transition-all active:scale-95 disabled:opacity-50"
-                          onClick={() => onConfirmPickup(bId)}
-                          disabled={isLoadingThis}
-                        >
-                          <KeyRound size={16} />
-                          {isLoadingThis ? 'Starting trip...' : 'Confirm Pickup & Start Trip'}
-                        </button>
+                        <WriteOnly>
+                          <button
+                            title="Customer has collected the EV - start the trip timer"
+                            className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-[#143d27] rounded-xl shadow-md transition-all active:scale-95 disabled:opacity-50"
+                            onClick={() => onConfirmPickup(bId)}
+                            disabled={isLoadingThis}
+                          >
+                            <KeyRound size={16} />
+                            {isLoadingThis ? 'Starting trip...' : 'Confirm Pickup & Start Trip'}
+                          </button>
+                        </WriteOnly>
                       ) : isCancelled ? (
                         <span className="inline-flex items-center gap-1 px-3 py-1 bg-red-50 text-red-700 border border-red-200 rounded-lg text-xs font-extrabold">
                           <X size={14} /> Cancelled
@@ -896,14 +907,16 @@ function AllBookingsTable({ allBookings, onApprove, onReject, onConfirmPickup, a
                         </span>
                       )}
 
-                      <button
-                        title="Edit Booking"
-                        aria-label="Edit Booking"
-                        className="p-2 text-gray-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
-                        onClick={() => onEdit?.(item.raw)}
-                      >
-                        <Pencil size={18} />
-                      </button>
+                      <WriteOnly>
+                        <button
+                          title="Edit Booking"
+                          aria-label="Edit Booking"
+                          className="p-2 text-gray-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
+                          onClick={() => onEdit?.(item.raw)}
+                        >
+                          <Pencil size={18} />
+                        </button>
+                      </WriteOnly>
                       <button 
                         title="View Details" 
                         aria-label="View Details"
@@ -1005,15 +1018,17 @@ function AllBookingsTable({ allBookings, onApprove, onReject, onConfirmPickup, a
             </div>
 
             {(selectedBooking.status === 'RESERVED' || selectedBooking.status === 'PENDING_VERIFICATION' || selectedBooking.status === 'PAYMENT_INITIATED') && (
-              <Button 
-                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 text-base shadow-lg"
-                onClick={() => {
-                  onApprove(selectedBooking.raw._id || selectedBooking.raw.id);
-                  setSelectedBooking(null);
-                }}
-              >
-                <CheckCircle className="mr-2" size={20} /> Approve Booking Now
-              </Button>
+              <WriteOnly>
+                <Button 
+                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 text-base shadow-lg"
+                  onClick={() => {
+                    onApprove(selectedBooking.raw._id || selectedBooking.raw.id);
+                    setSelectedBooking(null);
+                  }}
+                >
+                  <CheckCircle className="mr-2" size={20} /> Approve Booking Now
+                </Button>
+              </WriteOnly>
             )}
           </div>
         )}
@@ -1341,14 +1356,16 @@ function LiveRentalsTable({ allBookings, ops, onSelectOps, onConfirmReturn, onRe
                     const isLocating = state === 'waiting';
                     return (
                       <div className="text-xs space-y-1">
-                        <button
-                          onClick={() => handleRequestLocation(bId)}
-                          disabled={isLocating}
-                          className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-gray-100 transition-all disabled:opacity-60"
-                        >
-                          <MapPin size={14} />
-                          {isLocating ? 'Waiting for rider...' : loc ? 'Refresh Location' : 'Get Location'}
-                        </button>
+                        <WriteOnly>
+                          <button
+                            onClick={() => handleRequestLocation(bId)}
+                            disabled={isLocating}
+                            className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200 rounded-lg hover:bg-gray-100 transition-all disabled:opacity-60"
+                          >
+                            <MapPin size={14} />
+                            {isLocating ? 'Waiting for rider...' : loc ? 'Refresh Location' : 'Get Location'}
+                          </button>
+                        </WriteOnly>
                         {loc && (
                           <button
                             onClick={() => setMapBookingId(bId)}
@@ -1384,41 +1401,47 @@ function LiveRentalsTable({ allBookings, ops, onSelectOps, onConfirmReturn, onRe
                       const isLoadingThis = actionLoading === bId;
                       return (
                         <>
-                          <button
-                            title="Verify the EV is back and close this rental"
-                            className={`flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-white rounded-xl shadow-md transition-all active:scale-95 disabled:opacity-50 ${
-                              rental.isAwaitingReturn ? 'bg-purple-600 hover:bg-purple-700' : 'bg-gray-700 hover:bg-gray-800'
-                            }`}
-                            onClick={() => onConfirmReturn(bId)}
-                            disabled={isLoadingThis}
-                          >
-                            <PackageCheck size={15} />
-                            {isLoadingThis ? 'Saving...' : rental.isAwaitingReturn ? 'Verify Return' : 'Close Rental'}
-                          </button>
-
-                          {rental.isAwaitingReturn && (
+                          <WriteOnly>
                             <button
-                              title="The EV is not at the hub - resume the trip"
-                              className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-red-700 bg-red-50 border border-red-200 rounded-xl hover:bg-red-100 transition-all active:scale-95 disabled:opacity-50"
-                              onClick={() => onRejectReturn(bId)}
+                              title="Verify the EV is back and close this rental"
+                              className={`flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-white rounded-xl shadow-md transition-all active:scale-95 disabled:opacity-50 ${
+                                rental.isAwaitingReturn ? 'bg-purple-600 hover:bg-purple-700' : 'bg-gray-700 hover:bg-gray-800'
+                              }`}
+                              onClick={() => onConfirmReturn(bId)}
                               disabled={isLoadingThis}
                             >
-                              <Undo2 size={15} />
-                              Reject
+                              <PackageCheck size={15} />
+                              {isLoadingThis ? 'Saving...' : rental.isAwaitingReturn ? 'Verify Return' : 'Close Rental'}
                             </button>
+                          </WriteOnly>
+
+                          {rental.isAwaitingReturn && (
+                            <WriteOnly>
+                              <button
+                                title="The EV is not at the hub - resume the trip"
+                                className="flex items-center gap-1.5 px-3 py-2 text-xs font-bold text-red-700 bg-red-50 border border-red-200 rounded-xl hover:bg-red-100 transition-all active:scale-95 disabled:opacity-50"
+                                onClick={() => onRejectReturn(bId)}
+                                disabled={isLoadingThis}
+                              >
+                                <Undo2 size={15} />
+                                Reject
+                              </button>
+                            </WriteOnly>
                           )}
                         </>
                       );
                     })()}
 
-                    <button
-                      title="Edit Booking"
-                      aria-label="Edit Booking"
-                      className="p-2 text-gray-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
-                      onClick={() => onEdit?.(rental.raw)}
-                    >
-                      <Pencil size={18} />
-                    </button>
+                    <WriteOnly>
+                      <button
+                        title="Edit Booking"
+                        aria-label="Edit Booking"
+                        className="p-2 text-gray-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
+                        onClick={() => onEdit?.(rental.raw)}
+                      >
+                        <Pencil size={18} />
+                      </button>
+                    </WriteOnly>
                     <button
                       title="View Details"
                       aria-label="View Details"
@@ -1499,14 +1522,16 @@ function LiveRentalsTable({ allBookings, ops, onSelectOps, onConfirmReturn, onRe
                   {selectedRental.raw.depositDueAt ? `, due by ${fmtDateTime(selectedRental.raw.depositDueAt)}` : ''}.
                   An online or wallet rider pays from the app; record it here if they paid cash at the hub.
                 </div>
-                <Button
-                  onClick={() => handleCollectDeposit(selectedRental)}
-                  disabled={collectingDeposit}
-                  className="shrink-0 bg-amber-600 hover:bg-amber-700 text-white"
-                >
-                  <Banknote size={16} className="mr-1.5" />
-                  {collectingDeposit ? 'Saving...' : 'Deposit collected (cash)'}
-                </Button>
+                <WriteOnly>
+                  <Button
+                    onClick={() => handleCollectDeposit(selectedRental)}
+                    disabled={collectingDeposit}
+                    className="shrink-0 bg-amber-600 hover:bg-amber-700 text-white"
+                  >
+                    <Banknote size={16} className="mr-1.5" />
+                    {collectingDeposit ? 'Saving...' : 'Deposit collected (cash)'}
+                  </Button>
+                </WriteOnly>
               </div>
             )}
 
@@ -1659,53 +1684,61 @@ function UpcomingPickupsTable({ allBookings, onApprove, onReject, onConfirmPicku
                     <div className="flex items-center justify-center gap-2">
                       {isNeedsApproval ? (
                         <>
-                          <button 
-                            title="Approve Booking" 
-                            className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-md transition-all active:scale-95 disabled:opacity-50"
-                            onClick={() => onApprove(bId)}
-                            disabled={isLoadingThis}
-                          >
-                            <CheckCircle size={16} />
-                            {isLoadingThis ? 'Approving...' : 'Approve'}
-                          </button>
-                          <button
-                            title="Reject Booking"
-                            className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-red-700 bg-red-50 border border-red-200 hover:bg-red-100 rounded-xl transition-all active:scale-95 disabled:opacity-50"
-                            onClick={() => {
-                              if (window.confirm("Are you sure you want to reject this booking?")) {
-                                onReject(bId);
-                              }
-                            }}
-                            disabled={isLoadingThis}
-                          >
-                            <X size={16} />
-                            Reject
-                          </button>
+                          <WriteOnly>
+                            <button 
+                              title="Approve Booking" 
+                              className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl shadow-md transition-all active:scale-95 disabled:opacity-50"
+                              onClick={() => onApprove(bId)}
+                              disabled={isLoadingThis}
+                            >
+                              <CheckCircle size={16} />
+                              {isLoadingThis ? 'Approving...' : 'Approve'}
+                            </button>
+                          </WriteOnly>
+                          <WriteOnly>
+                            <button
+                              title="Reject Booking"
+                              className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-red-700 bg-red-50 border border-red-200 hover:bg-red-100 rounded-xl transition-all active:scale-95 disabled:opacity-50"
+                              onClick={() => {
+                                if (window.confirm("Are you sure you want to reject this booking?")) {
+                                  onReject(bId);
+                                }
+                              }}
+                              disabled={isLoadingThis}
+                            >
+                              <X size={16} />
+                              Reject
+                            </button>
+                          </WriteOnly>
                         </>
                       ) : isAwaitingHandover ? (
-                        <button
-                          title="Customer has collected the EV - start the trip timer"
-                          className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-[#143d27] rounded-xl shadow-md transition-all active:scale-95 disabled:opacity-50"
-                          onClick={() => onConfirmPickup(bId)}
-                          disabled={isLoadingThis}
-                        >
-                          <KeyRound size={16} />
-                          {isLoadingThis ? 'Starting trip...' : 'Confirm Pickup & Start Trip'}
-                        </button>
+                        <WriteOnly>
+                          <button
+                            title="Customer has collected the EV - start the trip timer"
+                            className="flex items-center gap-1.5 px-4 py-2 text-xs font-bold text-white bg-blue-600 hover:bg-[#143d27] rounded-xl shadow-md transition-all active:scale-95 disabled:opacity-50"
+                            onClick={() => onConfirmPickup(bId)}
+                            disabled={isLoadingThis}
+                          >
+                            <KeyRound size={16} />
+                            {isLoadingThis ? 'Starting trip...' : 'Confirm Pickup & Start Trip'}
+                          </button>
+                        </WriteOnly>
                       ) : (
                         <span className="inline-flex items-center gap-1 px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-extrabold">
                           <CheckCircle size={14} /> Approved
                         </span>
                       )}
 
-                      <button
-                        title="Edit Booking"
-                        aria-label="Edit Booking"
-                        className="p-2 text-gray-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
-                        onClick={() => onEdit?.(pickup.raw)}
-                      >
-                        <Pencil size={18} />
-                      </button>
+                      <WriteOnly>
+                        <button
+                          title="Edit Booking"
+                          aria-label="Edit Booking"
+                          className="p-2 text-gray-400 hover:text-amber-600 hover:bg-amber-50 rounded-lg transition-colors"
+                          onClick={() => onEdit?.(pickup.raw)}
+                        >
+                          <Pencil size={18} />
+                        </button>
+                      </WriteOnly>
                       <button 
                         title="View Details" 
                         aria-label="View Details"
@@ -1797,27 +1830,31 @@ function UpcomingPickupsTable({ allBookings, onApprove, onReject, onConfirmPicku
             </div>
             
             {(selectedPickup.raw.status === 'RESERVED' || selectedPickup.raw.status === 'PENDING_VERIFICATION' || selectedPickup.raw.status === 'PAYMENT_INITIATED') && (
-              <Button 
-                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 text-base shadow-lg"
-                onClick={() => {
-                  onApprove(selectedPickup.raw._id || selectedPickup.raw.id);
-                  setSelectedPickup(null);
-                }}
-              >
-                <CheckCircle className="mr-2" size={20} /> Approve Booking Now
-              </Button>
+              <WriteOnly>
+                <Button 
+                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 text-base shadow-lg"
+                  onClick={() => {
+                    onApprove(selectedPickup.raw._id || selectedPickup.raw.id);
+                    setSelectedPickup(null);
+                  }}
+                >
+                  <CheckCircle className="mr-2" size={20} /> Approve Booking Now
+                </Button>
+              </WriteOnly>
             )}
 
             {selectedPickup.raw.status === 'CONFIRMED' && (
-              <Button 
-                className="w-full bg-blue-600 hover:bg-[#143d27] text-white font-bold py-3 text-base shadow-lg"
-                onClick={() => {
-                  onConfirmPickup(selectedPickup.raw._id || selectedPickup.raw.id);
-                  setSelectedPickup(null);
-                }}
-              >
-                <KeyRound className="mr-2" size={20} /> Confirm Pickup & Start Trip
-              </Button>
+              <WriteOnly>
+                <Button 
+                  className="w-full bg-blue-600 hover:bg-[#143d27] text-white font-bold py-3 text-base shadow-lg"
+                  onClick={() => {
+                    onConfirmPickup(selectedPickup.raw._id || selectedPickup.raw.id);
+                    setSelectedPickup(null);
+                  }}
+                >
+                  <KeyRound className="mr-2" size={20} /> Confirm Pickup & Start Trip
+                </Button>
+              </WriteOnly>
             )}
           </div>
         )}

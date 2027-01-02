@@ -25,6 +25,7 @@ import {
   Legend,
 } from "recharts";
 import StatCard from "../../../shared/components/admin/StatCard";
+import { WriteOnly } from "../context/AdminAccessContext";
 
 const PERIODS = ["Today", "This Week", "This Month", "This Year", "Custom"];
 
@@ -352,13 +353,15 @@ export default function AdminAccounting() {
             </div>
           )}
 
-          <button
-            onClick={openCreate}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-[#143d27] transition-colors shadow-sm"
-          >
-            <Plus className="w-4 h-4" />
-            Add Expense
-          </button>
+          <WriteOnly>
+            <button
+              onClick={openCreate}
+              className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-[#143d27] transition-colors shadow-sm"
+            >
+              <Plus className="w-4 h-4" />
+              Add Expense
+            </button>
+          </WriteOnly>
         </div>
       </div>
 
@@ -535,20 +538,24 @@ export default function AdminAccounting() {
                     <td className="py-3 px-3 text-gray-500 max-w-[260px] truncate" title={exp.notes || ""}>{exp.notes || "—"}</td>
                     <td className="py-3 px-3">
                       <div className="flex items-center justify-end gap-1">
-                        <button
-                          onClick={() => openEdit(exp)}
-                          className="p-2 rounded-lg text-gray-500 hover:text-[#143d27] hover:bg-gray-100"
-                          title="Edit"
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(exp)}
-                          className="p-2 rounded-lg text-gray-500 hover:text-red-600 hover:bg-red-50"
-                          title="Delete"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        <WriteOnly>
+                          <button
+                            onClick={() => openEdit(exp)}
+                            className="p-2 rounded-lg text-gray-500 hover:text-[#143d27] hover:bg-gray-100"
+                            title="Edit"
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                        </WriteOnly>
+                        <WriteOnly>
+                          <button
+                            onClick={() => handleDelete(exp)}
+                            className="p-2 rounded-lg text-gray-500 hover:text-red-600 hover:bg-red-50"
+                            title="Delete"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </WriteOnly>
                       </div>
                     </td>
                   </tr>

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, FileText, Loader2, Receipt, Search, Undo2, XCircle } from "lucide-react";
 import { adminService } from "../../services/adminService";
+import { WriteOnly } from "../../context/AdminAccessContext";
 
 /**
  * The GST register: every tax invoice and credit note, and the period totals
@@ -311,13 +312,15 @@ const AdminGstDocuments = () => {
                     <td className="px-6 py-2.5 text-right tabular-nums font-semibold text-gray-900">{money(doc.totalAmount)}</td>
                     <td className="px-6 py-2.5 text-right">
                       {doc.documentType === "INVOICE" && doc.status === "ISSUED" && (
-                        <button
-                          type="button"
-                          onClick={() => setCrediting(doc)}
-                          className="rounded-lg border border-gray-200 px-2.5 py-1 text-[11px] font-medium text-gray-700 hover:bg-gray-50"
-                        >
-                          Credit note
-                        </button>
+                        <WriteOnly>
+                          <button
+                            type="button"
+                            onClick={() => setCrediting(doc)}
+                            className="rounded-lg border border-gray-200 px-2.5 py-1 text-[11px] font-medium text-gray-700 hover:bg-gray-50"
+                          >
+                            Credit note
+                          </button>
+                        </WriteOnly>
                       )}
                     </td>
                   </tr>

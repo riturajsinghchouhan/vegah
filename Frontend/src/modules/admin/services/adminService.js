@@ -14,6 +14,28 @@ const readBlobError = async (blob, fallback) => {
 };
 
 export const adminService = {
+  // --- Logged-in admin & sub admins ---
+  async getProfile() {
+    const res = await adminApi.get('/admin/profile');
+    return res.data.data;
+  },
+  async getSubAdmins() {
+    const res = await adminApi.get('/admin/sub-admins');
+    return res.data.data || [];
+  },
+  async createSubAdmin(data) {
+    const res = await adminApi.post('/admin/sub-admins', data);
+    return res.data.data;
+  },
+  async updateSubAdmin(id, data) {
+    const res = await adminApi.patch(`/admin/sub-admins/${id}`, data);
+    return res.data.data;
+  },
+  async deleteSubAdmin(id) {
+    const res = await adminApi.delete(`/admin/sub-admins/${id}`);
+    return res.data;
+  },
+
   // --- Dashboard & Inventory ---
   async getDashboardStats() {
     const res = await adminApi.get('/admin/dashboard/stats');

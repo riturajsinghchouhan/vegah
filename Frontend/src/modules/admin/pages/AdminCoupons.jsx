@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Plus, Search, Trash2, Power, PowerOff, X, Loader2, Pencil } from "lucide-react";
 import Pagination from "@/shared/components/ui/Pagination";
 import { adminService } from "../services/adminService";
+import { WriteOnly } from "../context/AdminAccessContext";
 
 const EMPTY_FORM = {
   code: "",
@@ -184,13 +185,15 @@ export default function AdminCoupons() {
                 className="pl-9 pr-4 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 w-64"
               />
            </div>
-          <button 
-            onClick={openCreate}
-            className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-[#143d27] transition-colors shadow-sm"
-          >
-            <Plus className="w-4 h-4" />
-            Add Coupon
-          </button>
+          <WriteOnly>
+            <button 
+              onClick={openCreate}
+              className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-[#143d27] transition-colors shadow-sm"
+            >
+              <Plus className="w-4 h-4" />
+              Add Coupon
+            </button>
+          </WriteOnly>
         </div>
       </div>
 
@@ -253,27 +256,33 @@ export default function AdminCoupons() {
                         </td>
                         <td className="py-4 px-6 text-right">
                           <div className="flex items-center justify-end gap-2">
-                            <button 
-                              onClick={() => toggleStatus(coupon._id)}
-                              className={`p-1.5 rounded-lg transition-colors ${coupon.status === 'ACTIVE' ? 'text-orange-500 hover:bg-orange-50' : 'text-green-600 hover:bg-green-50'}`}
-                              title={coupon.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
-                            >
-                              {coupon.status === 'ACTIVE' ? <PowerOff className="w-4 h-4" /> : <Power className="w-4 h-4" />}
-                            </button>
-                            <button 
-                              onClick={() => openEdit(coupon)}
-                              className="p-1.5 text-blue-600 hover:bg-gray-100 rounded-lg transition-colors"
-                              title="Edit"
-                            >
-                              <Pencil className="w-4 h-4" />
-                            </button>
-                            <button 
-                              onClick={() => handleDelete(coupon._id)}
-                              className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors" 
-                              title="Delete"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
+                            <WriteOnly>
+                              <button 
+                                onClick={() => toggleStatus(coupon._id)}
+                                className={`p-1.5 rounded-lg transition-colors ${coupon.status === 'ACTIVE' ? 'text-orange-500 hover:bg-orange-50' : 'text-green-600 hover:bg-green-50'}`}
+                                title={coupon.status === 'ACTIVE' ? 'Deactivate' : 'Activate'}
+                              >
+                                {coupon.status === 'ACTIVE' ? <PowerOff className="w-4 h-4" /> : <Power className="w-4 h-4" />}
+                              </button>
+                            </WriteOnly>
+                            <WriteOnly>
+                              <button 
+                                onClick={() => openEdit(coupon)}
+                                className="p-1.5 text-blue-600 hover:bg-gray-100 rounded-lg transition-colors"
+                                title="Edit"
+                              >
+                                <Pencil className="w-4 h-4" />
+                              </button>
+                            </WriteOnly>
+                            <WriteOnly>
+                              <button 
+                                onClick={() => handleDelete(coupon._id)}
+                                className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors" 
+                                title="Delete"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </WriteOnly>
                           </div>
                         </td>
                       </tr>

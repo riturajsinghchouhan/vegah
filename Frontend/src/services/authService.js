@@ -55,7 +55,7 @@ export const authService = {
     }
 
     try {
-      const isAdmin = session?.user?.role === 'ADMIN' || session?.user?.role === 'SUPER_ADMIN';
+      const isAdmin = ['ADMIN', 'SUPER_ADMIN', 'SUB_ADMIN'].includes(session?.user?.role);
       const endpoint = isAdmin ? '/admin/profile' : '/users/me';
 
       const response = await api.get(endpoint);

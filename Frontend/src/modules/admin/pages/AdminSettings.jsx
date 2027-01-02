@@ -9,8 +9,10 @@ const PAYMENT_GATEWAYS = [
 ];
 import { adminService } from "../services/adminService";
 import SwapAccessSettings from "../components/SwapAccessSettings";
+import { WriteOnly, useCanWrite } from "../context/AdminAccessContext";
 
 export default function AdminSettings() {
+  const canWrite = useCanWrite();
   const [activeTab, setActiveTab] = useState("General");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -134,6 +136,7 @@ export default function AdminSettings() {
               </div>
             ) : (
               <form onSubmit={handleSave}>
+               <fieldset disabled={!canWrite} className="contents">
                 {/* General Settings */}
                 {activeTab === "General" && (
                   <div>
@@ -537,16 +540,19 @@ export default function AdminSettings() {
 
                 {activeTab !== "Battery Swap" && (
                 <div className="p-6 bg-gray-50 border-t border-gray-100 flex justify-end">
-                  <button 
-                    type="submit"
-                    disabled={saving}
-                    className="flex items-center gap-2 px-6 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-[#143d27] transition-colors"
-                  >
-                    {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                    Save Changes
-                  </button>
+                  <WriteOnly>
+                    <button 
+                      type="submit"
+                      disabled={saving}
+                      className="flex items-center gap-2 px-6 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-[#143d27] transition-colors"
+                    >
+                      {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                      Save Changes
+                    </button>
+                  </WriteOnly>
                 </div>
                 )}
+               </fieldset>
               </form>
             )}
           </div>

@@ -2,6 +2,7 @@ import React, { useMemo } from 'react';
 import { GoogleMap, useJsApiLoader, Marker, Circle } from '@react-google-maps/api';
 import { MapPin, RefreshCw, X, Loader2, AlertTriangle, ExternalLink } from 'lucide-react';
 import { env } from '../../../config/env';
+import { WriteOnly } from '../context/AdminAccessContext';
 
 // Same loader id/libraries as the other admin map screens: the Google loader
 // refuses to be initialised twice with different options.
@@ -147,13 +148,15 @@ export default function RiderLocationMapModal({ rental, location, status, notice
                 <ExternalLink size={13} /> Directions
               </a>
             )}
-            <button
-              onClick={onRefresh}
-              disabled={waiting}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 rounded-lg hover:bg-[#143d27] disabled:opacity-60"
-            >
-              <RefreshCw size={13} className={waiting ? 'animate-spin' : ''} /> {waiting ? 'Requesting…' : 'Refresh Location'}
-            </button>
+            <WriteOnly>
+              <button
+                onClick={onRefresh}
+                disabled={waiting}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-white bg-blue-600 rounded-lg hover:bg-[#143d27] disabled:opacity-60"
+              >
+                <RefreshCw size={13} className={waiting ? 'animate-spin' : ''} /> {waiting ? 'Requesting…' : 'Refresh Location'}
+              </button>
+            </WriteOnly>
           </div>
         </div>
       </div>

@@ -4,6 +4,7 @@ import { adminService } from "../services/adminService";
 import Modal from "@/shared/components/ui/Modal";
 import { Button } from "@/shared/components/ui/Button";
 import Pagination from "@/shared/components/ui/Pagination";
+import { WriteOnly } from "../context/AdminAccessContext";
 
 export default function AdminWallet() {
   const [activeTab, setActiveTab] = useState("Customers");
@@ -257,21 +258,25 @@ export default function AdminWallet() {
                           </td>
                           <td className="py-4 px-6 text-right">
                             <div className="flex items-center justify-end gap-2">
-                              <Button
-                                size="sm"
-                                onClick={() => handleOpenAdjustModal(cust, "CREDIT")}
-                                className="bg-emerald-600 hover:bg-emerald-700 text-white border-none flex items-center gap-1 cursor-pointer"
-                              >
-                                <Plus size={14} /> Add Money
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => handleOpenAdjustModal(cust, "DEBIT")}
-                                className="text-red-600 border-red-200 hover:bg-red-50 flex items-center gap-1 cursor-pointer"
-                              >
-                                <Minus size={14} /> Deduct Money
-                              </Button>
+                              <WriteOnly>
+                                <Button
+                                  size="sm"
+                                  onClick={() => handleOpenAdjustModal(cust, "CREDIT")}
+                                  className="bg-emerald-600 hover:bg-emerald-700 text-white border-none flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Plus size={14} /> Add Money
+                                </Button>
+                              </WriteOnly>
+                              <WriteOnly>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => handleOpenAdjustModal(cust, "DEBIT")}
+                                  className="text-red-600 border-red-200 hover:bg-red-50 flex items-center gap-1 cursor-pointer"
+                                >
+                                  <Minus size={14} /> Deduct Money
+                                </Button>
+                              </WriteOnly>
                             </div>
                           </td>
                         </tr>
@@ -378,20 +383,24 @@ export default function AdminWallet() {
                             <div className="flex items-center justify-end gap-2">
                               {refund.status === "PENDING" && (
                                 <>
-                                  <button 
-                                    onClick={() => handleUpdateRefundStatus(refund._id, "COMPLETED")}
-                                    className="p-1.5 text-green-600 hover:bg-green-50 rounded-lg transition-colors cursor-pointer"
-                                    title="Approve Refund to Wallet"
-                                  >
-                                    <Check className="w-4 h-4" />
-                                  </button>
-                                  <button 
-                                    onClick={() => handleUpdateRefundStatus(refund._id, "REJECTED")}
-                                    className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
-                                    title="Reject Refund"
-                                  >
-                                    <X className="w-4 h-4" />
-                                  </button>
+                                  <WriteOnly>
+                                    <button 
+                                      onClick={() => handleUpdateRefundStatus(refund._id, "COMPLETED")}
+                                      className="p-1.5 text-green-600 hover:bg-green-50 rounded-lg transition-colors cursor-pointer"
+                                      title="Approve Refund to Wallet"
+                                    >
+                                      <Check className="w-4 h-4" />
+                                    </button>
+                                  </WriteOnly>
+                                  <WriteOnly>
+                                    <button 
+                                      onClick={() => handleUpdateRefundStatus(refund._id, "REJECTED")}
+                                      className="p-1.5 text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                                      title="Reject Refund"
+                                    >
+                                      <X className="w-4 h-4" />
+                                    </button>
+                                  </WriteOnly>
                                 </>
                               )}
                             </div>

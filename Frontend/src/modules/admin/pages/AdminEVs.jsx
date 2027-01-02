@@ -8,6 +8,7 @@ import Pagination from '@/shared/components/ui/Pagination';
 import { PlusIcon as Plus, EyeIcon as Eye, SquarePenIcon as Edit3, ArchiveIcon as Trash2, SearchIcon as Search, BatteryIcon as Battery, MapPinIcon as MapPin, BookmarkIcon as Tag, LayersIcon as Layers } from 'lucide-animated';
 import { cn } from '@/lib/utils';
 import { adminService } from '../services/adminService';
+import { WriteOnly } from '../context/AdminAccessContext';
 
 const FILTERS = ['All', 'Available', 'Booked', 'Maintenance', 'Inactive'];
 
@@ -110,12 +111,14 @@ export default function AdminEVs() {
         title="All Scooties" 
         description="Manage your entire fleet of EVs, stock counts, and zone allocations."
         actions={
-          <Button 
-            onClick={() => navigate('/admin/evs/new')}
-            className="flex items-center gap-2 bg-[#ea580c] hover:bg-[#c2410c] text-white border-none shadow-sm cursor-pointer"
-          >
-            <Plus size={16} /> Add Scooty
-          </Button>
+          <WriteOnly>
+            <Button 
+              onClick={() => navigate('/admin/evs/new')}
+              className="flex items-center gap-2 bg-[#ea580c] hover:bg-[#c2410c] text-white border-none shadow-sm cursor-pointer"
+            >
+              <Plus size={16} /> Add Scooty
+            </Button>
+          </WriteOnly>
         }
       />
       
@@ -200,20 +203,24 @@ export default function AdminEVs() {
                 >
                   <Eye size={16} strokeWidth={2.5} />
                 </button>
-                <button 
-                  onClick={() => navigate(`/admin/evs/${scooty.id}`)}
-                  className="p-1.5 hover:bg-gray-100 text-blue-600 rounded-md transition-colors"
-                  title="Edit Vehicle & Stock"
-                >
-                  <Edit3 size={16} strokeWidth={2.5} />
-                </button>
-                <button 
-                  onClick={() => handleDeleteVehicle(scooty.id)}
-                  className="p-1.5 hover:bg-red-100 text-red-600 rounded-md transition-colors"
-                  title="Delete Vehicle"
-                >
-                  <Trash2 size={16} strokeWidth={2.5} />
-                </button>
+                <WriteOnly>
+                  <button 
+                    onClick={() => navigate(`/admin/evs/${scooty.id}`)}
+                    className="p-1.5 hover:bg-gray-100 text-blue-600 rounded-md transition-colors"
+                    title="Edit Vehicle & Stock"
+                  >
+                    <Edit3 size={16} strokeWidth={2.5} />
+                  </button>
+                </WriteOnly>
+                <WriteOnly>
+                  <button 
+                    onClick={() => handleDeleteVehicle(scooty.id)}
+                    className="p-1.5 hover:bg-red-100 text-red-600 rounded-md transition-colors"
+                    title="Delete Vehicle"
+                  >
+                    <Trash2 size={16} strokeWidth={2.5} />
+                  </button>
+                </WriteOnly>
               </div>
             </div>
 
@@ -351,11 +358,13 @@ export default function AdminEVs() {
             </div>
 
             <div className="flex justify-end gap-3 pt-2">
-              <Button variant="outline" onClick={() => {
-                const sId = selectedScooty.id;
-                setSelectedScooty(null);
-                navigate(`/admin/evs/${sId}`);
-              }}>Edit Stock & Details</Button>
+              <WriteOnly>
+                <Button variant="outline" onClick={() => {
+                  const sId = selectedScooty.id;
+                  setSelectedScooty(null);
+                  navigate(`/admin/evs/${sId}`);
+                }}>Edit Stock & Details</Button>
+              </WriteOnly>
               <Button variant="primary" onClick={() => setSelectedScooty(null)}>Close</Button>
             </div>
           </div>

@@ -8,6 +8,7 @@ import Modal from '@/shared/components/ui/Modal';
 import Pagination from '@/shared/components/ui/Pagination';
 import { BatteryCharging, Plus, Edit3, Trash2, Search, ArrowLeft, MapPin, LocateFixed, AlertTriangle } from 'lucide-react';
 import { adminService } from '../services/adminService';
+import { WriteOnly } from '../context/AdminAccessContext';
 
 const STATUS_OPTIONS = ['AVAILABLE', 'BUSY', 'UNAVAILABLE'];
 
@@ -275,13 +276,15 @@ export default function AdminZoneStations() {
           </div>
         </div>
 
-        <Button
-          variant="primary"
-          className="bg-[#ea580c] hover:bg-[#c2410c] border-none text-white shadow-sm gap-2"
-          onClick={openCreate}
-        >
-          <Plus size={16} /> Add Station
-        </Button>
+        <WriteOnly>
+          <Button
+            variant="primary"
+            className="bg-[#ea580c] hover:bg-[#c2410c] border-none text-white shadow-sm gap-2"
+            onClick={openCreate}
+          >
+            <Plus size={16} /> Add Station
+          </Button>
+        </WriteOnly>
       </div>
 
       {/* Electica stations still missing an admin-set location */}
@@ -296,13 +299,14 @@ export default function AdminZoneStations() {
               </p>
               <div className="flex flex-wrap gap-2 mt-3">
                 {unlocatedElectica.map((es) => (
-                  <button
-                    key={es.id}
-                    onClick={() => openCreateForElectica(es)}
-                    className="text-xs font-semibold bg-white border border-amber-300 text-amber-900 rounded-lg px-3 py-1.5 hover:bg-amber-100 transition-colors"
-                  >
-                    <MapPin size={12} className="inline mr-1" /> Set location for {es.name} ({es.id})
-                  </button>
+                  <WriteOnly key={es.id}>
+                    <button
+                      onClick={() => openCreateForElectica(es)}
+                      className="text-xs font-semibold bg-white border border-amber-300 text-amber-900 rounded-lg px-3 py-1.5 hover:bg-amber-100 transition-colors"
+                    >
+                      <MapPin size={12} className="inline mr-1" /> Set location for {es.name} ({es.id})
+                    </button>
+                  </WriteOnly>
                 ))}
               </div>
             </div>
@@ -342,12 +346,16 @@ export default function AdminZoneStations() {
                     </p>
                   </div>
                   <div className="flex items-center gap-3 text-gray-400 shrink-0">
-                    <button className="hover:text-green-600 transition-colors" onClick={() => openEdit(station)} title="Edit Station">
-                      <Edit3 size={18} strokeWidth={2.5} />
-                    </button>
-                    <button className="hover:text-red-600 transition-colors" onClick={() => handleDelete(station)} title="Delete Station">
-                      <Trash2 size={18} strokeWidth={2.5} />
-                    </button>
+                    <WriteOnly>
+                      <button className="hover:text-green-600 transition-colors" onClick={() => openEdit(station)} title="Edit Station">
+                        <Edit3 size={18} strokeWidth={2.5} />
+                      </button>
+                    </WriteOnly>
+                    <WriteOnly>
+                      <button className="hover:text-red-600 transition-colors" onClick={() => handleDelete(station)} title="Delete Station">
+                        <Trash2 size={18} strokeWidth={2.5} />
+                      </button>
+                    </WriteOnly>
                   </div>
                 </div>
 

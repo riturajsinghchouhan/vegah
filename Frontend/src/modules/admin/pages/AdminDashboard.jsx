@@ -10,9 +10,13 @@ import {
 } from "recharts";
 import StatCard from "../../../shared/components/admin/StatCard";
 import { adminService } from "../services/adminService";
+import { useAdminAccess } from "../context/AdminAccessContext";
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
+  const { canRead } = useAdminAccess();
+  const showBookings = canRead("bookings");
+  const showCustomers = canRead("customers");
   const [summary, setSummary] = useState(null);
   const [stats, setStats] = useState(null);
   const [charts, setCharts] = useState(null);
@@ -30,8 +34,8 @@ export default function AdminDashboard() {
         adminService.getInventorySummary(),
         adminService.getDashboardStats(),
         adminService.getDashboardCharts({ period: chartPeriod }),
-        adminService.getBookings({ limit: 5 }),
-        adminService.getUsers({ limit: 5 })
+        showBookings ? adminService.getBookings({ limit: 5 }) : [],
+        showCustomers ? adminService.getUsers({ limit: 5 }) : []
       ]);
       
       if (invSummary.status === "fulfilled") setSummary(invSummary.value);
@@ -198,7 +202,7 @@ export default function AdminDashboard() {
       {/* Tables Section */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {/* Recent Bookings Table */}
-        <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-xs overflow-hidden">
+        {showBookings && <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-xs overflow-hidden">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-semibold text-gray-800">Recent Bookings</h3>
             <button
@@ -245,10 +249,10 @@ export default function AdminDashboard() {
               </table>
             )}
           </div>
-        </div>
+        </div>}
 
         {/* Recent Users Table */}
-        <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-xs overflow-hidden">
+        {showCustomers && <div className="bg-white p-6 rounded-xl border border-gray-100 shadow-xs overflow-hidden">
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-semibold text-gray-800">Recent Users</h3>
             <button
@@ -290,7 +294,7 @@ export default function AdminDashboard() {
               </table>
             )}
           </div>
-        </div>
+        </div>}
       </div>
     </div>
   );

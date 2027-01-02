@@ -273,6 +273,13 @@ export const adminSidebarMenu = [
         path: "/admin/settings",
         permissionKey: "settings",
       },
+      {
+        type: "link",
+        label: "Sub Admins",
+        icon: UserPlus,
+        path: "/admin/sub-admins",
+        fullAdminOnly: true,
+      },
     ],
   },
 ];

@@ -1,6 +1,9 @@
 import axios from "axios";
 import { env } from "../config/env";
 
+// Fired when the server refuses a call, so the panel re-reads what this admin may open.
+export const ACCESS_DENIED_EVENT = "admin-access-denied";
+
 const adminApi = axios.create({
   baseURL: env.apiUrl,
   // Admin screens pull large lists and detail records with document images.
@@ -25,6 +28,9 @@ adminApi.interceptors.response.use(
     if (error.response && error.response.status === 401) {
       // Only remove the admin token to avoid breaking the user session
       window.localStorage.removeItem("admin_token");
+    }
+    if (error.response?.status === 403) {
+      window.dispatchEvent(new Event(ACCESS_DENIED_EVENT));
     }
     return Promise.reject(error);
   }

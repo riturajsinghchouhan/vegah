@@ -6,6 +6,8 @@ import { sendSuccess } from '../../utils/response.js';
 import * as adminController from './admin.controller.js';
 import * as dashboardService from './dashboard.service.js';
 import * as swapsService from './swaps.service.js';
+import * as subAdminsService from './subAdmins.service.js';
+import subAdminsRoutes from './subAdmins.routes.js';
 
 const router = express.Router();
 
@@ -76,8 +78,17 @@ router.get('/swaps/booking/:bookingId', async (req, res, next) => {
 });
 
 // Example Admin Profile
-router.get('/profile', (req, res) => {
-  sendSuccess(res, 200, 'Admin profile fetched', req.user);
+router.get('/profile', async (req, res, next) => {
+  try {
+    sendSuccess(res, 200, 'Admin profile fetched', await subAdminsService.getOwnProfile(req.user));
+  } catch (error) {
+    next(error);
+  }
 });
+
+// Sub admins: accounts limited to the sections they are given. A sub admin
+// cannot reach these (see access/adminSections.js), or they could widen their
+// own access.
+router.use('/sub-admins', subAdminsRoutes);
 
 export default router;

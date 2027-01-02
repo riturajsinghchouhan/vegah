@@ -1,30 +1,11 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Search, Loader2, BatteryWarning, ChevronDown } from "lucide-react";
 import { adminService } from "../services/adminService";
+import Toggle from "./Toggle";
 
 // Admin > Settings > Battery Swap. Each switch saves on its own the moment it
 // is flipped -- it does not wait for "Save Changes" -- because the point is to
 // stop (or restore) one rider's swaps right now.
-
-const Toggle = ({ checked, disabled, onChange, label }) => (
-  <button
-    type="button"
-    role="switch"
-    aria-checked={checked}
-    aria-label={label}
-    disabled={disabled}
-    onClick={() => onChange(!checked)}
-    className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors disabled:opacity-50 ${
-      checked ? "bg-blue-600" : "bg-gray-300"
-    }`}
-  >
-    <span
-      className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
-        checked ? "translate-x-5" : "translate-x-0.5"
-      }`}
-    />
-  </button>
-);
 
 const RiderRow = ({ rider, allowed, busy, onToggle }) => (
   <div className="flex items-center justify-between gap-4 py-3">

@@ -18,6 +18,7 @@ import {
   Trash2,
 } from "lucide-react";
 import StatCard from "../../../../shared/components/admin/StatCard";
+import { WriteOnly } from "../../context/AdminAccessContext";
 
 const TABS = [
   { id: "balance-sheet", label: "Balance Sheet", csv: "balance-sheet" },
@@ -641,19 +642,21 @@ export default function AdminLedger() {
                       Installing writes the chart of accounts into the database. It adds what is missing and
                       refreshes names on what is already there, and never deletes an account.
                     </p>
-                    <button
-                      onClick={() =>
-                        run("install", async () => {
-                          const r = await adminService.installLedgerChart();
-                          return `Chart of accounts installed: ${r.created} created, ${r.updated} updated.`;
-                        })
-                      }
-                      disabled={busy === "install"}
-                      className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-[#143d27] disabled:opacity-50"
-                    >
-                      {busy === "install" && <Loader2 className="w-4 h-4 animate-spin" />}
-                      Install chart of accounts
-                    </button>
+                    <WriteOnly>
+                      <button
+                        onClick={() =>
+                          run("install", async () => {
+                            const r = await adminService.installLedgerChart();
+                            return `Chart of accounts installed: ${r.created} created, ${r.updated} updated.`;
+                          })
+                        }
+                        disabled={busy === "install"}
+                        className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-[#143d27] disabled:opacity-50"
+                      >
+                        {busy === "install" && <Loader2 className="w-4 h-4 animate-spin" />}
+                        Install chart of accounts
+                      </button>
+                    </WriteOnly>
                   </div>
                 </Panel>
               )}
@@ -704,24 +707,26 @@ export default function AdminLedger() {
                         className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
                       />
                     </div>
-                    <button
-                      onClick={() =>
-                        run("handover", async () => {
-                          const e = await adminService.recordLedgerCashHandover({
-                            amount: Number(handover.amount),
-                            date: handover.date,
-                            reference: handover.reference || undefined,
-                          });
-                          setHandover({ amount: "", reference: "", date: new Date().toISOString().slice(0, 10) });
-                          return `Cash handover ${e.entryNo} recorded.`;
-                        })
-                      }
-                      disabled={busy === "handover" || !(Number(handover.amount) > 0)}
-                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-[#143d27] disabled:opacity-50"
-                    >
-                      {busy === "handover" && <Loader2 className="w-4 h-4 animate-spin" />}
-                      Record handover
-                    </button>
+                    <WriteOnly>
+                      <button
+                        onClick={() =>
+                          run("handover", async () => {
+                            const e = await adminService.recordLedgerCashHandover({
+                              amount: Number(handover.amount),
+                              date: handover.date,
+                              reference: handover.reference || undefined,
+                            });
+                            setHandover({ amount: "", reference: "", date: new Date().toISOString().slice(0, 10) });
+                            return `Cash handover ${e.entryNo} recorded.`;
+                          })
+                        }
+                        disabled={busy === "handover" || !(Number(handover.amount) > 0)}
+                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-[#143d27] disabled:opacity-50"
+                      >
+                        {busy === "handover" && <Loader2 className="w-4 h-4 animate-spin" />}
+                        Record handover
+                      </button>
+                    </WriteOnly>
                   </div>
 
                   {/* gateway settlement */}
@@ -794,29 +799,31 @@ export default function AdminLedger() {
                         )}
                       </span>
                     </p>
-                    <button
-                      onClick={() =>
-                        run("settle", async () => {
-                          const e = await adminService.recordLedgerGatewaySettlement({
-                            grossSettled: Number(settlement.grossSettled),
-                            gatewayFee: Number(settlement.gatewayFee) || 0,
-                            gstOnFee: Number(settlement.gstOnFee) || 0,
-                            date: settlement.date,
-                            reference: settlement.reference || undefined,
-                          });
-                          setSettlement({
-                            grossSettled: "", gatewayFee: "", gstOnFee: "", reference: "",
-                            date: new Date().toISOString().slice(0, 10),
-                          });
-                          return `Settlement ${e.entryNo} recorded.`;
-                        })
-                      }
-                      disabled={busy === "settle" || !(Number(settlement.grossSettled) > 0)}
-                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-[#143d27] disabled:opacity-50"
-                    >
-                      {busy === "settle" && <Loader2 className="w-4 h-4 animate-spin" />}
-                      Record settlement
-                    </button>
+                    <WriteOnly>
+                      <button
+                        onClick={() =>
+                          run("settle", async () => {
+                            const e = await adminService.recordLedgerGatewaySettlement({
+                              grossSettled: Number(settlement.grossSettled),
+                              gatewayFee: Number(settlement.gatewayFee) || 0,
+                              gstOnFee: Number(settlement.gstOnFee) || 0,
+                              date: settlement.date,
+                              reference: settlement.reference || undefined,
+                            });
+                            setSettlement({
+                              grossSettled: "", gatewayFee: "", gstOnFee: "", reference: "",
+                              date: new Date().toISOString().slice(0, 10),
+                            });
+                            return `Settlement ${e.entryNo} recorded.`;
+                          })
+                        }
+                        disabled={busy === "settle" || !(Number(settlement.grossSettled) > 0)}
+                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-[#143d27] disabled:opacity-50"
+                      >
+                        {busy === "settle" && <Loader2 className="w-4 h-4 animate-spin" />}
+                        Record settlement
+                      </button>
+                    </WriteOnly>
                   </div>
                 </div>
               </Panel>
@@ -863,34 +870,38 @@ export default function AdminLedger() {
                             </td>
                             <td className="py-3 px-4 text-right">
                               {p.status === "CLOSED" ? (
-                                <button
-                                  onClick={() => {
-                                    const reason = window.prompt(`Why are you reopening ${p.periodKey}?`);
-                                    if (reason) {
-                                      run("period", async () => {
-                                        await adminService.reopenLedgerPeriod(p.periodKey, reason);
-                                        return `Period ${p.periodKey} reopened.`;
-                                      });
-                                    }
-                                  }}
-                                  disabled={busy === "period"}
-                                  className="text-sm font-medium text-blue-700 hover:underline disabled:opacity-50"
-                                >
-                                  Reopen
-                                </button>
+                                <WriteOnly>
+                                  <button
+                                    onClick={() => {
+                                      const reason = window.prompt(`Why are you reopening ${p.periodKey}?`);
+                                      if (reason) {
+                                        run("period", async () => {
+                                          await adminService.reopenLedgerPeriod(p.periodKey, reason);
+                                          return `Period ${p.periodKey} reopened.`;
+                                        });
+                                      }
+                                    }}
+                                    disabled={busy === "period"}
+                                    className="text-sm font-medium text-blue-700 hover:underline disabled:opacity-50"
+                                  >
+                                    Reopen
+                                  </button>
+                                </WriteOnly>
                               ) : (
-                                <button
-                                  onClick={() =>
-                                    run("period", async () => {
-                                      await adminService.closeLedgerPeriod(p.periodKey);
-                                      return `Period ${p.periodKey} closed.`;
-                                    })
-                                  }
-                                  disabled={busy === "period"}
-                                  className="text-sm font-medium text-gray-700 hover:underline disabled:opacity-50"
-                                >
-                                  Close
-                                </button>
+                                <WriteOnly>
+                                  <button
+                                    onClick={() =>
+                                      run("period", async () => {
+                                        await adminService.closeLedgerPeriod(p.periodKey);
+                                        return `Period ${p.periodKey} closed.`;
+                                      })
+                                    }
+                                    disabled={busy === "period"}
+                                    className="text-sm font-medium text-gray-700 hover:underline disabled:opacity-50"
+                                  >
+                                    Close
+                                  </button>
+                                </WriteOnly>
                               )}
                             </td>
                           </tr>
@@ -1007,14 +1018,16 @@ export default function AdminLedger() {
                     {!voucherTotals.balanced && voucherTotals.dr + voucherTotals.cr > 0 && (
                       <span className="text-xs text-gray-500">Debits must equal credits before this can post</span>
                     )}
-                    <button
-                      onClick={submitVoucher}
-                      disabled={busy === "voucher" || !voucherTotals.balanced || !voucher.narration.trim()}
-                      className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-[#143d27] disabled:opacity-50"
-                    >
-                      {busy === "voucher" && <Loader2 className="w-4 h-4 animate-spin" />}
-                      Post voucher
-                    </button>
+                    <WriteOnly>
+                      <button
+                        onClick={submitVoucher}
+                        disabled={busy === "voucher" || !voucherTotals.balanced || !voucher.narration.trim()}
+                        className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-lg text-sm font-semibold hover:bg-[#143d27] disabled:opacity-50"
+                      >
+                        {busy === "voucher" && <Loader2 className="w-4 h-4 animate-spin" />}
+                        Post voucher
+                      </button>
+                    </WriteOnly>
                   </div>
                 </div>
               </Panel>
@@ -1111,22 +1124,24 @@ export default function AdminLedger() {
                                     {" · entries cannot be edited, only reversed"}
                                   </p>
                                   {!entry.isReversal && !entry.isReversed && (
-                                    <button
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        const reason = window.prompt(`Why are you reversing ${entry.entryNo}?`);
-                                        if (reason) {
-                                          run("reverse", async () => {
-                                            const r = await adminService.reverseLedgerEntry(entry._id, reason);
-                                            return `Reversal ${r.entryNo} posted against ${entry.entryNo}.`;
-                                          });
-                                        }
-                                      }}
-                                      disabled={busy === "reverse"}
-                                      className="shrink-0 text-sm font-medium text-orange-700 hover:underline disabled:opacity-50"
-                                    >
-                                      Reverse this entry
-                                    </button>
+                                    <WriteOnly>
+                                      <button
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          const reason = window.prompt(`Why are you reversing ${entry.entryNo}?`);
+                                          if (reason) {
+                                            run("reverse", async () => {
+                                              const r = await adminService.reverseLedgerEntry(entry._id, reason);
+                                              return `Reversal ${r.entryNo} posted against ${entry.entryNo}.`;
+                                            });
+                                          }
+                                        }}
+                                        disabled={busy === "reverse"}
+                                        className="shrink-0 text-sm font-medium text-orange-700 hover:underline disabled:opacity-50"
+                                      >
+                                        Reverse this entry
+                                      </button>
+                                    </WriteOnly>
                                   )}
                                 </div>
                               </td>

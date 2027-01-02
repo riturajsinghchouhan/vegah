@@ -11,6 +11,7 @@ import {
   XCircle,
 } from "lucide-react";
 import { adminService } from "../../services/adminService";
+import { WriteOnly } from "../../context/AdminAccessContext";
 
 /**
  * The control surface for the Zoho Books mirror.
@@ -390,15 +391,17 @@ const AdminZohoSync = () => {
             title="Push"
             subtitle="Invoices are pushed automatically when a booking completes. This catches up anything missed."
             right={
-              <button
-                type="button"
-                onClick={() => runPush("all")}
-                disabled={!status?.connected || Boolean(busy)}
-                className="flex items-center gap-2 rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
-              >
-                {busy === "all" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Users className="w-4 h-4" />}
-                Push everything
-              </button>
+              <WriteOnly>
+                <button
+                  type="button"
+                  onClick={() => runPush("all")}
+                  disabled={!status?.connected || Boolean(busy)}
+                  className="flex items-center gap-2 rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+                >
+                  {busy === "all" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Users className="w-4 h-4" />}
+                  Push everything
+                </button>
+              </WriteOnly>
             }
           >
             <div className="divide-y divide-gray-50">
@@ -417,15 +420,17 @@ const AdminZohoSync = () => {
                         <span className="font-semibold text-red-600 tabular-nums">{c.FAILED || 0}</span> failed
                       </span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => runPush(kind)}
-                      disabled={!status?.connected || Boolean(busy)}
-                      className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40"
-                    >
-                      {busy === kind ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
-                      Push pending
-                    </button>
+                    <WriteOnly>
+                      <button
+                        type="button"
+                        onClick={() => runPush(kind)}
+                        disabled={!status?.connected || Boolean(busy)}
+                        className="flex items-center gap-1.5 rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40"
+                      >
+                        {busy === kind ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
+                        Push pending
+                      </button>
+                    </WriteOnly>
                   </div>
                 );
               })}
@@ -613,15 +618,17 @@ const AdminZohoSync = () => {
               </div>
 
               <div className="flex justify-end pt-2">
-                <button
-                  type="button"
-                  onClick={save}
-                  disabled={busy === "save"}
-                  className="flex items-center gap-2 rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
-                >
-                  {busy === "save" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                  Save mapping
-                </button>
+                <WriteOnly>
+                  <button
+                    type="button"
+                    onClick={save}
+                    disabled={busy === "save"}
+                    className="flex items-center gap-2 rounded-lg bg-gray-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-40"
+                  >
+                    {busy === "save" ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                    Save mapping
+                  </button>
+                </WriteOnly>
               </div>
             </div>
           </Panel>
@@ -690,14 +697,16 @@ const AdminZohoSync = () => {
                       </td>
                       <td className="px-6 py-2.5 text-right">
                         {row.status === "FAILED" && (
-                          <button
-                            type="button"
-                            onClick={() => retryRecord(row._id)}
-                            disabled={busy === `retry:${row._id}`}
-                            className="rounded-lg border border-gray-200 px-2.5 py-1 text-[11px] font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40"
-                          >
-                            {busy === `retry:${row._id}` ? "…" : "Retry"}
-                          </button>
+                          <WriteOnly>
+                            <button
+                              type="button"
+                              onClick={() => retryRecord(row._id)}
+                              disabled={busy === `retry:${row._id}`}
+                              className="rounded-lg border border-gray-200 px-2.5 py-1 text-[11px] font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-40"
+                            >
+                              {busy === `retry:${row._id}` ? "…" : "Retry"}
+                            </button>
+                          </WriteOnly>
                         )}
                       </td>
                     </tr>

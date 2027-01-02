@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check, Loader2, X } from "lucide-react";
 import { adminService } from "../services/adminService";
+import { WriteOnly } from "../context/AdminAccessContext";
 
 const fmt = (d) => (d ? new Date(d).toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" }) : "—");
 
@@ -110,22 +111,26 @@ const ExtensionRequestsPanel = ({ onDecided }) => {
                 <td className="px-4 py-3 text-xs text-gray-600">{fmt(r.createdAt)}</td>
                 <td className="px-4 py-3">
                   <div className="flex items-center justify-center gap-2">
-                    <button
-                      onClick={() => decide(r, true)}
-                      disabled={busyId === r._id}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 disabled:opacity-50"
-                    >
-                      {busyId === r._id ? <Loader2 className="animate-spin" size={14} /> : <Check size={14} />}
-                      Approve
-                    </button>
-                    <button
-                      onClick={() => decide(r, false)}
-                      disabled={busyId === r._id}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-red-300 text-red-600 text-xs font-bold hover:bg-red-50 disabled:opacity-50"
-                    >
-                      <X size={14} />
-                      Decline
-                    </button>
+                    <WriteOnly>
+                      <button
+                        onClick={() => decide(r, true)}
+                        disabled={busyId === r._id}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-bold hover:bg-emerald-700 disabled:opacity-50"
+                      >
+                        {busyId === r._id ? <Loader2 className="animate-spin" size={14} /> : <Check size={14} />}
+                        Approve
+                      </button>
+                    </WriteOnly>
+                    <WriteOnly>
+                      <button
+                        onClick={() => decide(r, false)}
+                        disabled={busyId === r._id}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white border border-red-300 text-red-600 text-xs font-bold hover:bg-red-50 disabled:opacity-50"
+                      >
+                        <X size={14} />
+                        Decline
+                      </button>
+                    </WriteOnly>
                   </div>
                 </td>
               </tr>

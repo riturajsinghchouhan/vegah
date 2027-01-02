@@ -1,11 +1,25 @@
 import React, { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { adminSidebarMenu } from "../../utils/adminSidebarMenu";
+import { sectionForPath } from "../../utils/adminSections";
+import { useAdminAccess } from "../../context/AdminAccessContext";
 import { ChevronLeftIcon as ChevronLeft, ChevronRightIcon as ChevronRight } from "lucide-animated";
 
 export default function AdminSidebar({ isOpen, setIsOpen }) {
   const location = useLocation();
   const [expandedMenus, setExpandedMenus] = useState({});
+
+  const { isSubAdmin, canRead } = useAdminAccess();
+
+  // A sub admin sees only the sections they were given.
+  const menu = adminSidebarMenu
+    .map((section) => ({
+      ...section,
+      items: section.items.filter((item) =>
+        item.fullAdminOnly ? !isSubAdmin : canRead(sectionForPath(item.path))
+      ),
+    }))
+    .filter((section) => section.items.length > 0);
 
   const toggleMenu = (label) => {
     setExpandedMenus((prev) => ({
@@ -38,7 +52,7 @@ export default function AdminSidebar({ isOpen, setIsOpen }) {
       </div>
 
       <div className="flex-1 overflow-y-auto py-6" data-lenis-prevent>
-        {adminSidebarMenu.map((section, idx) => (
+        {menu.map((section, idx) => (
           <div key={idx} className="mb-8">
             {isOpen && (
               <h2 className="px-6 mb-3 text-[11px] font-bold text-gray-400 uppercase tracking-widest">

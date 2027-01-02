@@ -7,6 +7,7 @@ import Modal from '@/shared/components/ui/Modal';
 import Pagination from '@/shared/components/ui/Pagination';
 import AdminCustomerDetails from './AdminCustomerDetails';
 import { adminService } from '../services/adminService';
+import { WriteOnly } from '../context/AdminAccessContext';
 
 export default function AdminCustomers() {
   const navigate = useNavigate();
@@ -220,36 +221,40 @@ export default function AdminCustomers() {
                       >
                         <Eye size={14} className="mr-1.5" /> View
                       </Button>
-                      <Button 
-                        variant="outline" 
-                        className={`h-8 px-3 text-xs ${customer.status === 'Active' ? 'text-amber-600 border-amber-200 hover:bg-amber-50' : 'text-green-600 border-green-200 hover:bg-green-50'}`}
-                        onClick={async () => {
-                          try {
-                            if (customer.status === 'Active') {
-                              await adminService.blockUser(customer.id);
-                            } else {
-                              await adminService.unblockUser(customer.id);
+                      <WriteOnly>
+                        <Button 
+                          variant="outline" 
+                          className={`h-8 px-3 text-xs ${customer.status === 'Active' ? 'text-amber-600 border-amber-200 hover:bg-amber-50' : 'text-green-600 border-green-200 hover:bg-green-50'}`}
+                          onClick={async () => {
+                            try {
+                              if (customer.status === 'Active') {
+                                await adminService.blockUser(customer.id);
+                              } else {
+                                await adminService.unblockUser(customer.id);
+                              }
+                              setCustomers(prev => prev.map(c => 
+                                c.id === customer.id ? { ...c, status: c.status === 'Active' ? 'Blocked' : 'Active' } : c
+                              ));
+                            } catch (error) {
+                              console.error("Failed to toggle status", error);
                             }
-                            setCustomers(prev => prev.map(c => 
-                              c.id === customer.id ? { ...c, status: c.status === 'Active' ? 'Blocked' : 'Active' } : c
-                            ));
-                          } catch (error) {
-                            console.error("Failed to toggle status", error);
-                          }
-                        }}
-                      >
-                        {customer.status === 'Active' ? 'Block' : 'Unblock'}
-                      </Button>
-                      <Button 
-                        variant="outline" 
-                        className="h-8 px-3 text-xs text-red-600 border-red-200 hover:bg-red-50 hover:border-red-300"
-                        disabled={deletingId === customer.id}
-                        onClick={() => handleDeleteCustomer(customer)}
-                        title="Delete Customer"
-                      >
-                        <Trash2 size={14} className="mr-1.5" />
-                        {deletingId === customer.id ? 'Deleting...' : 'Delete'}
-                      </Button>
+                          }}
+                        >
+                          {customer.status === 'Active' ? 'Block' : 'Unblock'}
+                        </Button>
+                      </WriteOnly>
+                      <WriteOnly>
+                        <Button 
+                          variant="outline" 
+                          className="h-8 px-3 text-xs text-red-600 border-red-200 hover:bg-red-50 hover:border-red-300"
+                          disabled={deletingId === customer.id}
+                          onClick={() => handleDeleteCustomer(customer)}
+                          title="Delete Customer"
+                        >
+                          <Trash2 size={14} className="mr-1.5" />
+                          {deletingId === customer.id ? 'Deleting...' : 'Delete'}
+                        </Button>
+                      </WriteOnly>
                     </div>
                   </td>
                 </tr>

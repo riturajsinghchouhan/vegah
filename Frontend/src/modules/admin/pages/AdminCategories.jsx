@@ -6,6 +6,7 @@ import { Button } from '@/shared/components/ui/Button';
 import Modal from '@/shared/components/ui/Modal';
 import { Plus, Eye, Edit3, Trash2, Power, Search, Tag } from 'lucide-react';
 import { adminService } from '../services/adminService';
+import { WriteOnly } from '../context/AdminAccessContext';
 
 export default function AdminCategories() {
   const [searchTerm, setSearchTerm] = useState('');
@@ -82,12 +83,14 @@ export default function AdminCategories() {
         title="All Categories" 
         description="Manage vehicle categories and pricing plans."
         actions={
-          <Button 
-            className="flex items-center gap-2 bg-[#ea580c] hover:bg-[#c2410c] text-white border-none shadow-sm"
-            onClick={() => navigate('/admin/categories/new')}
-          >
-            <Plus size={16} /> Add Category
-          </Button>
+          <WriteOnly>
+            <Button 
+              className="flex items-center gap-2 bg-[#ea580c] hover:bg-[#c2410c] text-white border-none shadow-sm"
+              onClick={() => navigate('/admin/categories/new')}
+            >
+              <Plus size={16} /> Add Category
+            </Button>
+          </WriteOnly>
         }
       />
       
@@ -129,20 +132,24 @@ export default function AdminCategories() {
                 >
                   <Eye size={18} strokeWidth={2.5} />
                 </button>
-                <button 
-                  className="hover:text-green-600 transition-colors"
-                  onClick={() => navigate(`/admin/categories/${category.id}`)}
-                  title="Edit Category"
-                >
-                  <Edit3 size={18} strokeWidth={2.5} />
-                </button>
-                <button 
-                  className="hover:text-red-600 transition-colors"
-                  onClick={() => handleDeleteCategory(category.id)}
-                  title="Delete Category"
-                >
-                  <Trash2 size={18} strokeWidth={2.5} />
-                </button>
+                <WriteOnly>
+                  <button 
+                    className="hover:text-green-600 transition-colors"
+                    onClick={() => navigate(`/admin/categories/${category.id}`)}
+                    title="Edit Category"
+                  >
+                    <Edit3 size={18} strokeWidth={2.5} />
+                  </button>
+                </WriteOnly>
+                <WriteOnly>
+                  <button 
+                    className="hover:text-red-600 transition-colors"
+                    onClick={() => handleDeleteCategory(category.id)}
+                    title="Delete Category"
+                  >
+                    <Trash2 size={18} strokeWidth={2.5} />
+                  </button>
+                </WriteOnly>
               </div>
             </div>
 
@@ -165,19 +172,23 @@ export default function AdminCategories() {
             {/* Card Footer (Action) */}
             <div className="p-5 pt-0">
               {category.status === 'Active' ? (
-                <button 
-                  onClick={() => handleToggleStatus(category.id, category.status)}
-                  className="w-full flex items-center justify-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 font-medium py-2.5 rounded-lg transition-colors"
-                >
-                  <Power size={18} /> Deactivate Category
-                </button>
+                <WriteOnly>
+                  <button 
+                    onClick={() => handleToggleStatus(category.id, category.status)}
+                    className="w-full flex items-center justify-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 font-medium py-2.5 rounded-lg transition-colors"
+                  >
+                    <Power size={18} /> Deactivate Category
+                  </button>
+                </WriteOnly>
               ) : (
-                <button 
-                  onClick={() => handleToggleStatus(category.id, category.status)}
-                  className="w-full flex items-center justify-center gap-2 bg-green-50 hover:bg-green-100 text-green-600 font-medium py-2.5 rounded-lg transition-colors"
-                >
-                  <Power size={18} /> Activate Category
-                </button>
+                <WriteOnly>
+                  <button 
+                    onClick={() => handleToggleStatus(category.id, category.status)}
+                    className="w-full flex items-center justify-center gap-2 bg-green-50 hover:bg-green-100 text-green-600 font-medium py-2.5 rounded-lg transition-colors"
+                  >
+                    <Power size={18} /> Activate Category
+                  </button>
+                </WriteOnly>
               )}
             </div>
             
@@ -226,9 +237,11 @@ export default function AdminCategories() {
              </div>
              
              <div className="flex justify-end gap-3 pt-2">
-                <Button variant="outline" onClick={() => navigate(`/admin/categories/${selectedCategory.id}`)}>
-                  <Edit3 size={16} className="mr-2" /> Edit Category
-                </Button>
+                <WriteOnly>
+                  <Button variant="outline" onClick={() => navigate(`/admin/categories/${selectedCategory.id}`)}>
+                    <Edit3 size={16} className="mr-2" /> Edit Category
+                  </Button>
+                </WriteOnly>
                 <Button variant="primary" className="bg-blue-600 hover:bg-[#143d27] border-none text-white shadow-sm" onClick={() => setSelectedCategory(null)}>
                   Close
                 </Button>

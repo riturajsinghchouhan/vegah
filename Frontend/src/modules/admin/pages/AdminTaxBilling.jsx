@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { Search, Eye, Download, Save, Loader2, X, Printer, FileText, Plus, Trash2, RotateCcw } from "lucide-react";
 import { adminService } from "../services/adminService";
 import { initSocket } from "@/services/socketService";
+import { WriteOnly, useCanWrite } from "../context/AdminAccessContext";
 
 const EMPTY_INVOICE_FORM = {
   customerName: "",
@@ -29,6 +30,7 @@ const formatDate = (value) =>
   value ? new Date(value).toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" }) : "-";
 
 export default function AdminTaxBilling() {
+  const canWrite = useCanWrite();
   const [taxData, setTaxData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -333,12 +335,14 @@ export default function AdminTaxBilling() {
               </span>
             )}
           </button>
-          <button
-            onClick={openCreate}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-[#143d27] transition shadow-sm"
-          >
-            <Plus className="w-4 h-4" /> Create Invoice
-          </button>
+          <WriteOnly>
+            <button
+              onClick={openCreate}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-sm font-medium text-white bg-blue-600 rounded-lg hover:bg-[#143d27] transition shadow-sm"
+            >
+              <Plus className="w-4 h-4" /> Create Invoice
+            </button>
+          </WriteOnly>
         </div>
       </div>
 
@@ -347,6 +351,7 @@ export default function AdminTaxBilling() {
         {/* Tax Settings Form */}
         <div className="lg:col-span-4 space-y-6">
           <form onSubmit={handleSaveSettings} className="bg-white p-6 rounded-xl border border-gray-100 shadow-sm">
+           <fieldset disabled={!canWrite} className="contents">
             <h3 className="text-lg font-semibold text-gray-900 mb-4">Tax & Fee Configuration</h3>
             <div className="space-y-4">
               <div>
@@ -433,16 +438,19 @@ export default function AdminTaxBilling() {
               </div>
 
               <div className="pt-4 border-t border-gray-100">
-                <button 
-                  type="submit"
-                  disabled={saving}
-                  className="w-full flex justify-center items-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-[#143d27] transition-colors shadow-sm disabled:opacity-50"
-                >
-                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                  Save Settings & Update Users
-                </button>
+                <WriteOnly>
+                  <button 
+                    type="submit"
+                    disabled={saving}
+                    className="w-full flex justify-center items-center gap-2 px-4 py-2.5 bg-blue-600 text-white rounded-lg text-sm font-medium hover:bg-[#143d27] transition-colors shadow-sm disabled:opacity-50"
+                  >
+                    {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                    Save Settings & Update Users
+                  </button>
+                </WriteOnly>
               </div>
             </div>
+           </fieldset>
           </form>
         </div>
 
@@ -562,15 +570,17 @@ export default function AdminTaxBilling() {
                                 {downloadingId === inv.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Download className="w-3.5 h-3.5" />}
                                 PDF
                               </button>
-                              <button
-                                onClick={() => handleDeleteInvoice(inv)}
-                                disabled={busyId === inv.id}
-                                title="Move to Bin"
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors disabled:opacity-50"
-                              >
-                                {busyId === inv.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
-                                Delete
-                              </button>
+                              <WriteOnly>
+                                <button
+                                  onClick={() => handleDeleteInvoice(inv)}
+                                  disabled={busyId === inv.id}
+                                  title="Move to Bin"
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 rounded-lg transition-colors disabled:opacity-50"
+                                >
+                                  {busyId === inv.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                                  Delete
+                                </button>
+                              </WriteOnly>
                             </div>
                           </td>
                         </tr>
@@ -854,20 +864,24 @@ export default function AdminTaxBilling() {
                               >
                                 <Eye className="w-3.5 h-3.5" /> View
                               </button>
-                              <button
-                                onClick={() => handleRestoreInvoice(inv)}
-                                disabled={busyId === inv.id}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg disabled:opacity-50"
-                              >
-                                <RotateCcw className="w-3.5 h-3.5" /> Restore
-                              </button>
-                              <button
-                                onClick={() => handlePurgeInvoice(inv)}
-                                disabled={busyId === inv.id}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 rounded-lg disabled:opacity-50"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" /> Delete Forever
-                              </button>
+                              <WriteOnly>
+                                <button
+                                  onClick={() => handleRestoreInvoice(inv)}
+                                  disabled={busyId === inv.id}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 rounded-lg disabled:opacity-50"
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5" /> Restore
+                                </button>
+                              </WriteOnly>
+                              <WriteOnly>
+                                <button
+                                  onClick={() => handlePurgeInvoice(inv)}
+                                  disabled={busyId === inv.id}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 rounded-lg disabled:opacity-50"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" /> Delete Forever
+                                </button>
+                              </WriteOnly>
                             </div>
                           </td>
                         </tr>

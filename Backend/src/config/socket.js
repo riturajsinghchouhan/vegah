@@ -5,6 +5,8 @@ import env from './env.js';
 import logger from '../utils/logger.js';
 import jwt from 'jsonwebtoken';
 import redisClient from './redis.js';
+import { loadSubAdmin } from '../access/subAdminSession.js';
+import { hasAccess } from '../access/adminSections.js';
 
 let io = null;
 let emitter = null;
@@ -106,6 +108,13 @@ export const initSocket = (server) => {
     
     if (socket.user.role === 'ADMIN' || socket.user.role === 'SUPER_ADMIN') {
       socket.join('admin_room');
+    } else if (socket.user.role === 'SUB_ADMIN') {
+      // admin_room carries live booking details, so it needs the Bookings section.
+      loadSubAdmin(socket.user)
+        .then((admin) => {
+          if (admin && hasAccess(admin.permissions, 'bookings')) socket.join('admin_room');
+        })
+        .catch((error) => logger.warn(`Could not check sub admin ${socket.user.id}: ${error.message}`));
     } else {
       replayPendingLocationRequests(socket);
     }

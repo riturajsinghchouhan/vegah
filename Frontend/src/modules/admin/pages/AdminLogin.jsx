@@ -17,7 +17,6 @@ export default function AdminLogin() {
   const handleLogin = async (e) => {
     e.preventDefault();
     try {
-      console.log("Attempting login with:", { email: email.trim(), password: password.trim() });
       const response = await api.post("/admin/auth/login", { 
         email: email.trim(), 
         password: password.trim() 

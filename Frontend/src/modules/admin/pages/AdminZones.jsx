@@ -6,6 +6,7 @@ import Modal from '@/shared/components/ui/Modal';
 import Pagination from '@/shared/components/ui/Pagination';
 import { MapPin, Map, Plus, Eye, Edit3, Trash2, Power, Search, Bike, BatteryCharging } from 'lucide-react';
 import { adminService } from '../services/adminService';
+import { WriteOnly } from '../context/AdminAccessContext';
 
 export default function AdminZones() {
   const [searchTerm, setSearchTerm] = useState('');
@@ -119,13 +120,15 @@ export default function AdminZones() {
           <Button variant="primary" className="bg-[#166534] hover:bg-[#14532d] border-none text-white shadow-sm gap-2">
             <Map size={16} /> View Map
           </Button>
-          <Button 
-            variant="primary" 
-            className="bg-[#ea580c] hover:bg-[#c2410c] border-none text-white shadow-sm gap-2"
-            onClick={() => navigate('/admin/zones/new')}
-          >
-            <Plus size={16} /> Add Zone
-          </Button>
+          <WriteOnly>
+            <Button 
+              variant="primary" 
+              className="bg-[#ea580c] hover:bg-[#c2410c] border-none text-white shadow-sm gap-2"
+              onClick={() => navigate('/admin/zones/new')}
+            >
+              <Plus size={16} /> Add Zone
+            </Button>
+          </WriteOnly>
         </div>
       </div>
 
@@ -168,20 +171,24 @@ export default function AdminZones() {
                   >
                     <Eye size={18} strokeWidth={2.5} />
                   </button>
-                  <button 
-                    className="hover:text-green-600 transition-colors"
-                    onClick={() => navigate(`/admin/zones/${zone.id}`)}
-                    title="Edit Zone"
-                  >
-                    <Edit3 size={18} strokeWidth={2.5} />
-                  </button>
-                  <button 
-                    className="hover:text-red-600 transition-colors"
-                    onClick={() => handleDeleteZone(zone.id)}
-                    title="Delete Zone"
-                  >
-                    <Trash2 size={18} strokeWidth={2.5} />
-                  </button>
+                  <WriteOnly>
+                    <button 
+                      className="hover:text-green-600 transition-colors"
+                      onClick={() => navigate(`/admin/zones/${zone.id}`)}
+                      title="Edit Zone"
+                    >
+                      <Edit3 size={18} strokeWidth={2.5} />
+                    </button>
+                  </WriteOnly>
+                  <WriteOnly>
+                    <button 
+                      className="hover:text-red-600 transition-colors"
+                      onClick={() => handleDeleteZone(zone.id)}
+                      title="Delete Zone"
+                    >
+                      <Trash2 size={18} strokeWidth={2.5} />
+                    </button>
+                  </WriteOnly>
                 </div>
               </div>
 
@@ -218,19 +225,23 @@ export default function AdminZones() {
                   <BatteryCharging size={18} /> Swapping Stations
                 </button>
                 {zone.status === 'Active' ? (
-                  <button 
-                    onClick={() => handleToggleStatus(zone.id, zone.status)}
-                    className="w-full flex items-center justify-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 font-medium py-2.5 rounded-lg transition-colors"
-                  >
-                    <Power size={18} /> Deactivate Zone
-                  </button>
+                  <WriteOnly>
+                    <button 
+                      onClick={() => handleToggleStatus(zone.id, zone.status)}
+                      className="w-full flex items-center justify-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 font-medium py-2.5 rounded-lg transition-colors"
+                    >
+                      <Power size={18} /> Deactivate Zone
+                    </button>
+                  </WriteOnly>
                 ) : (
-                  <button 
-                    onClick={() => handleToggleStatus(zone.id, zone.status)}
-                    className="w-full flex items-center justify-center gap-2 bg-green-50 hover:bg-green-100 text-green-600 font-medium py-2.5 rounded-lg transition-colors"
-                  >
-                    <Power size={18} /> Activate Zone
-                  </button>
+                  <WriteOnly>
+                    <button 
+                      onClick={() => handleToggleStatus(zone.id, zone.status)}
+                      className="w-full flex items-center justify-center gap-2 bg-green-50 hover:bg-green-100 text-green-600 font-medium py-2.5 rounded-lg transition-colors"
+                    >
+                      <Power size={18} /> Activate Zone
+                    </button>
+                  </WriteOnly>
                 )}
               </div>
               
@@ -307,9 +318,11 @@ export default function AdminZones() {
                 <Button variant="outline" onClick={() => navigate(`/admin/zones/${selectedZone.id}/stations`)}>
                   <BatteryCharging size={16} className="mr-2" /> Swapping Stations
                 </Button>
-                <Button variant="outline" onClick={() => navigate(`/admin/zones/${selectedZone.id}`)}>
-                  <Edit3 size={16} className="mr-2" /> Edit Zone
-                </Button>
+                <WriteOnly>
+                  <Button variant="outline" onClick={() => navigate(`/admin/zones/${selectedZone.id}`)}>
+                    <Edit3 size={16} className="mr-2" /> Edit Zone
+                  </Button>
+                </WriteOnly>
                 <Button variant="primary" className="bg-blue-600 hover:bg-[#143d27] border-none text-white shadow-sm" onClick={() => setSelectedZone(null)}>
                   Close
                 </Button>

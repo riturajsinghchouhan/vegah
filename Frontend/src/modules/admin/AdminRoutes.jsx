@@ -36,7 +36,10 @@ import AdminProfile from "./pages/AdminProfile";
 import AdminLogin from "./pages/AdminLogin";
 import AdminElecticaDashboard from "./pages/AdminElecticaDashboard";
 import AdminInventoryMonitor from "./pages/AdminInventoryMonitor";
+import AdminSubAdmins from "./pages/AdminSubAdmins";
 import AdminProtectedRoute from "./components/AdminProtectedRoute";
+import AdminSectionGuard from "./components/AdminSectionGuard";
+import { AdminAccessProvider } from "./context/AdminAccessContext";
 
 export default function AdminRoutes() {
   return (
@@ -45,7 +48,8 @@ export default function AdminRoutes() {
       <Route path="login" element={<AdminLogin />} />
 
       {/* Authenticated routes (with sidebar) */}
-      <Route element={<AdminProtectedRoute><AdminLayout /></AdminProtectedRoute>}>
+      <Route element={<AdminProtectedRoute><AdminAccessProvider><AdminLayout /></AdminAccessProvider></AdminProtectedRoute>}>
+       <Route element={<AdminSectionGuard />}>
         {/* Redirect root admin to dashboard */}
         <Route path="/" element={<Navigate to="dashboard" replace />} />
         
@@ -110,11 +114,15 @@ export default function AdminRoutes() {
         <Route path="tax-billing" element={<AdminTaxBilling />} />
         <Route path="settings" element={<AdminSettings />} />
 
+        {/* Sub admins: full admins only */}
+        <Route path="sub-admins" element={<AdminSubAdmins />} />
+
         {/* Profile route */}
         <Route path="profile" element={<AdminProfile />} />
 
         {/* Catch-all route for the placeholders */}
         <Route path="*" element={<AdminPlaceholderPage />} />
+       </Route>
       </Route>
     </Routes>
   );

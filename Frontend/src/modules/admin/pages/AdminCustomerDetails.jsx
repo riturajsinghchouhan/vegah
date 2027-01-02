@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, User, Mail, Phone, MapPin, Calendar, CreditCard, Star, ShieldCheck, FileText, Ban, Activity, Trash2, X } from 'lucide-react';
 import { Button } from '@/shared/components/ui/Button';
 import { adminService } from '../services/adminService';
+import { WriteOnly } from '../context/AdminAccessContext';
 
 const vehicleLabel = (vehicle) =>
   vehicle?.name || [vehicle?.brand, vehicle?.model].filter(Boolean).join(' ') || 'Unknown EV';
@@ -128,21 +129,25 @@ export default function AdminCustomerDetails({ customerIdProp, asModal, onDelete
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <Button 
-              variant="outline" 
-              onClick={toggleBlock}
-              className={`border hover:bg-opacity-10 ${!customer.isBlocked ? 'text-amber-600 border-amber-200 hover:bg-amber-50' : 'text-green-600 border-green-200 hover:bg-green-50'} bg-white`}
-            >
-              <Ban size={16} className="mr-2" /> {!customer.isBlocked ? 'Block User' : 'Unblock User'}
-            </Button>
-            <Button 
-              variant="outline" 
-              onClick={handleDelete}
-              disabled={deleting}
-              className="border border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300 bg-white"
-            >
-              <Trash2 size={16} className="mr-2" /> {deleting ? 'Deleting...' : 'Delete User'}
-            </Button>
+            <WriteOnly>
+              <Button 
+                variant="outline" 
+                onClick={toggleBlock}
+                className={`border hover:bg-opacity-10 ${!customer.isBlocked ? 'text-amber-600 border-amber-200 hover:bg-amber-50' : 'text-green-600 border-green-200 hover:bg-green-50'} bg-white`}
+              >
+                <Ban size={16} className="mr-2" /> {!customer.isBlocked ? 'Block User' : 'Unblock User'}
+              </Button>
+            </WriteOnly>
+            <WriteOnly>
+              <Button 
+                variant="outline" 
+                onClick={handleDelete}
+                disabled={deleting}
+                className="border border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300 bg-white"
+              >
+                <Trash2 size={16} className="mr-2" /> {deleting ? 'Deleting...' : 'Delete User'}
+              </Button>
+            </WriteOnly>
           </div>
         </div>
       )}
@@ -150,21 +155,25 @@ export default function AdminCustomerDetails({ customerIdProp, asModal, onDelete
       {/* Action Bar for Modal */}
       {asModal && (
         <div className="flex items-center justify-end gap-3 pb-3 border-b border-gray-100">
-          <Button 
-            variant="outline" 
-            onClick={toggleBlock}
-            className={`h-8 px-3 text-xs border ${!customer.isBlocked ? 'text-amber-600 border-amber-200 hover:bg-amber-50' : 'text-green-600 border-green-200 hover:bg-green-50'} bg-white`}
-          >
-            <Ban size={14} className="mr-1.5" /> {!customer.isBlocked ? 'Block Customer' : 'Unblock Customer'}
-          </Button>
-          <Button 
-            variant="outline" 
-            onClick={handleDelete}
-            disabled={deleting}
-            className="h-8 px-3 text-xs border border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300 bg-white"
-          >
-            <Trash2 size={14} className="mr-1.5" /> {deleting ? 'Deleting...' : 'Delete Customer'}
-          </Button>
+          <WriteOnly>
+            <Button 
+              variant="outline" 
+              onClick={toggleBlock}
+              className={`h-8 px-3 text-xs border ${!customer.isBlocked ? 'text-amber-600 border-amber-200 hover:bg-amber-50' : 'text-green-600 border-green-200 hover:bg-green-50'} bg-white`}
+            >
+              <Ban size={14} className="mr-1.5" /> {!customer.isBlocked ? 'Block Customer' : 'Unblock Customer'}
+            </Button>
+          </WriteOnly>
+          <WriteOnly>
+            <Button 
+              variant="outline" 
+              onClick={handleDelete}
+              disabled={deleting}
+              className="h-8 px-3 text-xs border border-red-200 text-red-600 hover:bg-red-50 hover:border-red-300 bg-white"
+            >
+              <Trash2 size={14} className="mr-1.5" /> {deleting ? 'Deleting...' : 'Delete Customer'}
+            </Button>
+          </WriteOnly>
         </div>
       )}
 
